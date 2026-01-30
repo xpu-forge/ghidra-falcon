@@ -1,0 +1,185 @@
+# ============================================================================
+# NVIDIA Falcon v4 (fuc4) - SLEIGH specification
+#
+# Status: PARTIAL. Compiles to a runnable .sla with stubs for the most common
+# opcodes. Real encodings derive from envytools/envyas
+# (https://github.com/envytools/envytools, see envyas/fuc.c). Fields marked
+# TODO need cross-checking against captured firmware.
+#
+# fuc4 is the Kepler/Maxwell/Pascal-era variant. Compared to fuc5 it lacks
+# the crypt coprocessor expansion and some of the secure-mode MMIO ops.
+#
+# Falcon instructions are variable-length (1-4 bytes typical, up to ~6 with
+# 32-bit immediates). The first byte is the primary opcode; sized variants
+# (b8/b16/b32) live in the high two bits of the opcode for ALU forms.
+# ============================================================================
+
+@include "falcon_base.sinc"
+
+# ----------------------------------------------------------------------------
+# Primary opcode token. Real Falcon decode is multi-byte; we model only the
+# leading byte here and let sub-tables consume operand bytes.
+# ----------------------------------------------------------------------------
+define token op8(8)
+    op  = (0,7)
+    op_hi3 = (5,7)
+    op_lo5 = (0,4)
+    sz  = (6,7)     # 0=b8, 1=b16, 2=b32, 3=reserved (TODO confirm)
+;
+
+define token regbyte(8)
+    reg_d  = (0,3)
+    reg_s1 = (4,7)
+;
+
+define token regbyte2(8)
+    reg_s2 = (0,3)
+    reg_x  = (4,7)
+;
+
+define token imm8(8)
+    imm8 = (0,7)
+    simm8 = (0,7) signed
+;
+
+define token imm16(16)
+    imm16 = (0,15)
+    simm16 = (0,15) signed
+;
+
+define token imm32(32)
+    imm32 = (0,31)
+;
+
+# ----------------------------------------------------------------------------
+# Register operands. $r0..$r15 are the only ALU-addressable GPRs on fuc4.
+# ----------------------------------------------------------------------------
+attach variables [ reg_d reg_s1 reg_s2 ] [
+    r0  r1  r2  r3  r4  r5  r6  r7
+    r8  r9  r10 r11 r12 r13 r14 r15
+];
+
+# ----------------------------------------------------------------------------
+# Instruction stubs. Opcode bytes below are PLACEHOLDERS that follow the
+# envytools tables for fuc4; verify against your firmware before trusting.
+# ----------------------------------------------------------------------------
+
+# add  rD, rS1, rS2     - 32-bit add, no flag update (TODO confirm op byte)
+:add reg_d, reg_s1, reg_s2  is op=0x36 & reg_d & reg_s1 ; reg_s2 {
+    reg_d = reg_s1 + reg_s2;
+}
+
+# sub  rD, rS1, rS2
+:sub reg_d, reg_s1, reg_s2  is op=0x37 & reg_d & reg_s1 ; reg_s2 {
+    reg_d = reg_s1 - reg_s2;
+}
+
+# and  rD, rS1, rS2
+:and reg_d, reg_s1, reg_s2  is op=0xc4 & reg_d & reg_s1 ; reg_s2 {
+    reg_d = reg_s1 & reg_s2;
+}
+
+# or   rD, rS1, rS2
+:or reg_d, reg_s1, reg_s2   is op=0xc5 & reg_d & reg_s1 ; reg_s2 {
+    reg_d = reg_s1 | reg_s2;
+}
+
+# xor  rD, rS1, rS2
+:xor reg_d, reg_s1, reg_s2  is op=0xc6 & reg_d & reg_s1 ; reg_s2 {
+    reg_d = reg_s1 ^ reg_s2;
+}
+
+# shr  rD, rS1, imm8     - logical right shift by immediate
+:shr reg_d, reg_s1, imm8    is op=0xb0 & reg_d & reg_s1 ; imm8 {
+    reg_d = reg_s1 >> imm8;
+}
+
+# shl  rD, rS1, imm8     - logical left shift by immediate
+:shl reg_d, reg_s1, imm8    is op=0xb4 & reg_d & reg_s1 ; imm8 {
+    reg_d = reg_s1 << imm8;
+}
+
+# mov  rD, imm32         - load 32-bit immediate
+:mov reg_d, imm32           is op=0xfe & reg_d ; imm32 {
+    reg_d = imm32:4;
+}
+
+# mov  rD, imm8          - load sign-extended 8-bit immediate
+:mov reg_d, simm8           is op=0xf0 & reg_d ; simm8 {
+    reg_d = simm8:4;
+}
+
+# ld   rD, [rS1 + imm8]  - load 32-bit from DMEM
+:ld reg_d, [reg_s1, imm8]   is op=0x98 & reg_d & reg_s1 ; imm8 {
+    local addr:4 = reg_s1 + imm8;
+    reg_d = *[ram]:4 addr;
+}
+
+# st   [rS1 + imm8], rD  - store 32-bit to DMEM
+:st [reg_s1, imm8], reg_d   is op=0xa0 & reg_d & reg_s1 ; imm8 {
+    local addr:4 = reg_s1 + imm8;
+    *[ram]:4 addr = reg_d;
+}
+
+# push rS1
+:push reg_s1                is op=0xf9 & reg_s1 {
+    sp = sp - 4;
+    *[ram]:4 sp = reg_s1;
+}
+
+# pop  rD
+:pop reg_d                  is op=0xfc & reg_d {
+    reg_d = *[ram]:4 sp;
+    sp = sp + 4;
+}
+
+# call imm16   (PC-relative TODO: verify whether absolute or relative)
+:call imm16                 is op=0xf4 ; imm16 [ dest = imm16; ] {
+    local target:4 = dest:4;
+    sp = sp - 4;
+    *[ram]:4 sp = inst_next;
+    call [target];
+}
+
+# ret
+:ret                        is op=0xf8 {
+    local target:4 = *[ram]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+# bra imm16   - unconditional branch (PC-relative)
+:bra imm16                  is op=0xe0 ; imm16 [ dest = inst_next + imm16; ] {
+    goto [dest:4];
+}
+
+# jmp imm32   - absolute jump
+:jmp imm32                  is op=0xf5 ; imm32 {
+    goto [imm32:4];
+}
+
+# cmp  rS1, rS2           - compare, updates flags (Cf/Zf/Sf/Of)
+:cmp reg_s1, reg_s2         is op=0x38 & reg_s1 ; reg_s2 {
+    local diff:4 = reg_s1 - reg_s2;
+    Zf = (diff == 0);
+    Sf = (diff s< 0);
+    Cf = (reg_s1 < reg_s2);
+    Of = scarry(reg_s1, ~reg_s2);
+}
+
+# iord rD, [rS1 + imm8]   - read engine MMIO
+:iord reg_d, [reg_s1, imm8] is op=0xcf & reg_d & reg_s1 ; imm8 {
+    local addr:4 = reg_s1 + imm8;
+    reg_d = FalconIoRd(addr);
+}
+
+# iowr [rS1 + imm8], rD   - write engine MMIO
+:iowr [reg_s1, imm8], reg_d is op=0xd0 & reg_d & reg_s1 ; imm8 {
+    local addr:4 = reg_s1 + imm8;
+    FalconIoWr(addr, reg_d);
+}
+
+# sleep / halt / trap
+:sleep                      is op=0xf6 { FalconSleep(); }
+:halt                       is op=0xf7 { FalconHalt(); return [0:4]; }
+:trap                       is op=0xf3 { FalconTrap(); }

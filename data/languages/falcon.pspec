@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<processor_spec>
+
+  <programcounter register="pc"/>
+
+  <context_data>
+    <tracked_set space="ram">
+      <set name="contextreg" val="0"/>
+    </tracked_set>
+  </context_data>
+
+  <register_data>
+    <!-- General-purpose registers $r0..$r15 -->
+    <register name="r0"  group="GPR"/>
+    <register name="r1"  group="GPR"/>
+    <register name="r2"  group="GPR"/>
+    <register name="r3"  group="GPR"/>
+    <register name="r4"  group="GPR"/>
+    <register name="r5"  group="GPR"/>
+    <register name="r6"  group="GPR"/>
+    <register name="r7"  group="GPR"/>
+    <register name="r8"  group="GPR"/>
+    <register name="r9"  group="GPR"/>
+    <register name="r10" group="GPR"/>
+    <register name="r11" group="GPR"/>
+    <register name="r12" group="GPR"/>
+    <register name="r13" group="GPR"/>
+    <register name="r14" group="GPR"/>
+    <register name="r15" group="GPR"/>
+
+    <!-- Special-purpose / control registers -->
+    <register name="pc"      group="Special"/>
+    <register name="sp"      group="Special"/>
+    <register name="flags"   group="Special"/>
+    <register name="iv0"     group="Special"/>
+    <register name="iv1"     group="Special"/>
+    <register name="tv"      group="Special"/>
+    <register name="tstatus" group="Special"/>
+    <register name="sec"     group="Special"/>
+    <register name="xcbase"  group="Special"/>
+    <register name="xdbase"  group="Special"/>
+  </register_data>
+
+</processor_spec>

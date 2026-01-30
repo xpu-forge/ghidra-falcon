@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<language_definitions>
+
+  <!--
+    NVIDIA Falcon (FUC) language variants.
+
+    Falcon is the 32-bit little-endian custom-ISA microcontroller embedded in
+    NVIDIA GPUs. It runs firmware for the Performance Monitoring Unit (PMU),
+    SEC2 security engine, video engines (VP/MSPDEC/MSVLD/MSPPP/etc.), display
+    engine, and — pre-Hopper — the GSP (GPU System Processor). Falcon is
+    distinct from CUDA SASS, which runs on the shader cores; see ghidra-cuda
+    for SASS.
+
+    Public reference: envytools (https://github.com/envytools/envytools)
+    provides a canonical open-source disassembler and opcode tables for
+    fuc0/fuc3/fuc4/fuc5. This module scaffolds fuc4 and fuc5 (the variants
+    that dominate Kepler-through-Ampere firmware images).
+
+    Hopper+ moves GSP firmware to a RISC-V core (NV-RISCV). Use Ghidra's
+    mainline RISC-V module for those images; they are out of scope here.
+  -->
+
+  <language processor="Falcon"
+           endian="little"
+           size="32"
+           variant="fuc4"
+           version="0.1"
+           slafile="falcon_fuc4.sla"
+           processorspec="falcon.pspec"
+           id="Falcon:LE:32:fuc4">
+    <description>NVIDIA Falcon v4 (fuc4) - Kepler/Maxwell/Pascal-era PMU/SEC2/video MCU</description>
+    <compiler name="default" spec="falcon.cspec" id="default"/>
+  </language>
+
+  <language processor="Falcon"
+           endian="little"
+           size="32"
+           variant="fuc5"
+           version="0.1"
+           slafile="falcon_fuc5.sla"
+           processorspec="falcon.pspec"
+           id="Falcon:LE:32:fuc5">
+    <description>NVIDIA Falcon v5 (fuc5) - Volta-and-later PMU/SEC2/GSP MCU</description>
+    <compiler name="default" spec="falcon.cspec" id="default"/>
+  </language>
+
+</language_definitions>

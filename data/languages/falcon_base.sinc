@@ -1,0 +1,102 @@
+# ============================================================================
+# NVIDIA Falcon (FUC) - Base SLEIGH definitions (shared across fuc4/fuc5)
+#
+# Status: SKELETON with real-opcode stubs. The Falcon ISA is publicly
+# documented by the envytools project (https://github.com/envytools/envytools);
+# encodings here are derived from that reference. Per-variant fuc4/fuc5
+# slaspecs extend this file with their differing encodings.
+#
+# Falcon is a 32-bit little-endian custom-ISA microcontroller. It is NOT the
+# same as NVIDIA SASS (shader-core ISA) - see ghidra-cuda for SASS. Falcon
+# runs on the PMU, SEC2, video engines, GSP (pre-Hopper), and other internal
+# orchestration units inside NVIDIA GPUs.
+#
+# Hopper-and-later GSP firmware moves to RISC-V (NV-RISCV); use the mainline
+# Ghidra RISC-V module for those images.
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# Endianness / alignment
+# ----------------------------------------------------------------------------
+define endian=little;
+define alignment=1;
+
+# ----------------------------------------------------------------------------
+# Address spaces
+#   ram      : unified code+data view (Falcon has separate IMEM/DMEM tags but
+#              they share a flat 32-bit virtual addressing scheme post-MMU)
+#   io       : memory-mapped engine register space accessed via iord/iowr
+#   register : SLEIGH register file
+# ----------------------------------------------------------------------------
+define space ram      type=ram_space size=4 default;
+define space io       type=ram_space size=4;
+define space register type=ram_space size=4;
+
+# ----------------------------------------------------------------------------
+# General-purpose registers $r0..$r15 (32-bit)
+# ----------------------------------------------------------------------------
+define register offset=0x0000 size=4 [
+    r0  r1  r2  r3  r4  r5  r6  r7
+    r8  r9  r10 r11 r12 r13 r14 r15
+];
+
+# Byte / half-word aliases (Falcon supports b8/b16/b32 forms of most ALU ops).
+# Modeled as overlays for the low byte and low half of each GPR.
+define register offset=0x0000 size=1 [
+    r0b _ _ _ r1b _ _ _ r2b _ _ _ r3b _ _ _
+    r4b _ _ _ r5b _ _ _ r6b _ _ _ r7b _ _ _
+    r8b _ _ _ r9b _ _ _ r10b _ _ _ r11b _ _ _
+    r12b _ _ _ r13b _ _ _ r14b _ _ _ r15b _ _ _
+];
+
+define register offset=0x0000 size=2 [
+    r0h _ r1h _ r2h _ r3h _
+    r4h _ r5h _ r6h _ r7h _
+    r8h _ r9h _ r10h _ r11h _
+    r12h _ r13h _ r14h _ r15h _
+];
+
+# ----------------------------------------------------------------------------
+# Special / control registers
+#   pc       : program counter
+#   sp       : stack pointer (grows down)
+#   flags    : condition flags (carry, sign, zero, overflow, ie0, ie1, ...)
+#   iv0/iv1  : interrupt vector pointers
+#   tv       : timer interrupt vector
+#   tstatus  : trap status
+#   sec      : security mode (selwureMode / heavy-secure / light-secure)
+#   xcbase   : code BAR base (IMEM xfer)
+#   xdbase   : data BAR base (DMEM xfer)
+# ----------------------------------------------------------------------------
+define register offset=0x0100 size=4 [
+    pc sp flags iv0 iv1 tv tstatus sec xcbase xdbase
+];
+
+# Individual flag bits as 1-byte virtual registers for SLEIGH semantics.
+define register offset=0x0200 size=1 [
+    Cf Of Sf Zf  Ie0 Ie1 Iv0 Iv1
+];
+
+# Context register for SLEIGH context tracking (per-variant overrides).
+define register offset=0x0300 size=4 contextreg;
+
+define context contextreg
+    phase=(0,0) noflow
+;
+
+# ----------------------------------------------------------------------------
+# Pcodeops representing semantics that don't lower naturally to inline
+# arithmetic - typically host-engine MMIO and the on-die crypto coprocessor.
+# Per-variant slaspecs should consume these from real opcodes.
+# ----------------------------------------------------------------------------
+define pcodeop FalconIoRd;       # iord: read engine MMIO at io[addr]
+define pcodeop FalconIoWr;       # iowr: write engine MMIO at io[addr]
+define pcodeop FalconIoRds;      # iords: secure-mode iord variant
+define pcodeop FalconIoWrs;      # iowrs: secure-mode iowr variant
+define pcodeop FalconCrypt;      # crypt: AES coprocessor dispatch (fuc5 +)
+define pcodeop FalconXfer;       # xdld/xdst/xcld: IMEM/DMEM DMA transfer
+define pcodeop FalconSleep;      # sleep: low-power wait for interrupt
+define pcodeop FalconHalt;       # exit / halt
+define pcodeop FalconTrap;       # bkpt / sw trap
+define pcodeop FalconBar;        # mulu/muls helpers, mem barriers, etc.
+define pcodeop FalconSetIntr;    # itlb/iret/sethi style interrupt control

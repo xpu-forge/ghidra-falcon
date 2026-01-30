@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<compiler_spec>
+
+  <data_organization>
+    <absolute_max_alignment value="0"/>
+    <machine_alignment value="4"/>
+    <default_alignment value="1"/>
+    <default_pointer_alignment value="4"/>
+    <pointer_size value="4"/>
+    <short_size value="2"/>
+    <integer_size value="4"/>
+    <long_size value="4"/>
+    <long_long_size value="8"/>
+    <float_size value="4"/>
+    <double_size value="8"/>
+  </data_organization>
+
+  <global>
+    <range space="ram"/>
+    <range space="io"/>
+  </global>
+
+  <stackpointer register="sp" space="ram"/>
+
+  <!--
+    NVIDIA Falcon firmware is built with a proprietary toolchain (a derivative
+    of LLVM/GCC, internal to NVIDIA). There is no published ABI. This default
+    prototype is a placeholder so the decompiler has somewhere to bind
+    arguments and return values; refine as conventions are observed.
+
+    Common patterns seen in disassembled Falcon firmware:
+      - Args passed in $r0..$r3, additional args on stack
+      - Return value in $r0
+      - $sp grows downward
+      - $r15 sometimes used as scratch / link inside trampolines
+  -->
+  <default_proto>
+    <prototype name="__falcon_call" extrapop="0" stackshift="0">
+      <input>
+        <pentry minsize="1" maxsize="4"><register name="r0"/></pentry>
+        <pentry minsize="1" maxsize="4"><register name="r1"/></pentry>
+        <pentry minsize="1" maxsize="4"><register name="r2"/></pentry>
+        <pentry minsize="1" maxsize="4"><register name="r3"/></pentry>
+        <pentry minsize="1" maxsize="500" align="4">
+          <addr offset="0" space="stack"/>
+        </pentry>
+      </input>
+      <output>
+        <pentry minsize="1" maxsize="4"><register name="r0"/></pentry>
+      </output>
+      <unaffected>
+        <register name="sp"/>
+      </unaffected>
+    </prototype>
+  </default_proto>
+
+</compiler_spec>
