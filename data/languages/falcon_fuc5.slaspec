@@ -1,172 +1,19 @@
 # ============================================================================
 # NVIDIA Falcon v5 (fuc5) - SLEIGH specification
 #
-# Status: PARTIAL. fuc5 is the Volta-and-later variant used in PMU, SEC2, and
-# pre-Hopper GSP firmware. Compared to fuc4 it adds:
-#   - Crypt coprocessor instruction family (AES engine on-die)
-#   - Secure-mode iord/iowr variants (iords/iowrs)
-#   - A handful of widened immediate encodings
-#
-# This spec mirrors falcon_fuc4 for the common core and adds fuc5-only stubs.
-# Real encodings derive from envytools/envyas (envyas/fuc.c). Fields marked
-# TODO need verification against firmware images.
+# fuc5 covers Volta / Turing / Ampere PMU, SEC2, and pre-Hopper GSP
+# firmware.  Compared to fuc4 it carries the F_FUC5P feature plus the
+# F_CRYPT family (AES coprocessor on the SEC2/TSEC engines).  We pull in
+# the same topic .sinc files as fuc4 and additionally @include the crypt
+# table.  M1 left the fuc5-only widened-immediate ALU forms
+# (mov reg,imm32 ; mpush ; mpopadd ; bra-with-reg-test) for M2 because
+# they require disambiguation against the shared 3-byte opcode space.
 # ============================================================================
 
 @include "falcon_base.sinc"
-
-define token op8(8)
-    op  = (0,7)
-    op_hi3 = (5,7)
-    op_lo5 = (0,4)
-    sz  = (6,7)
-;
-
-define token regbyte(8)
-    reg_d  = (0,3)
-    reg_s1 = (4,7)
-;
-
-define token regbyte2(8)
-    reg_s2 = (0,3)
-    reg_x  = (4,7)
-;
-
-define token imm8(8)
-    imm8 = (0,7)
-    simm8 = (0,7) signed
-;
-
-define token imm16(16)
-    imm16 = (0,15)
-    simm16 = (0,15) signed
-;
-
-define token imm32(32)
-    imm32 = (0,31)
-;
-
-attach variables [ reg_d reg_s1 reg_s2 ] [
-    r0  r1  r2  r3  r4  r5  r6  r7
-    r8  r9  r10 r11 r12 r13 r14 r15
-];
-
-# ---------------- core ALU (shared with fuc4) ----------------
-
-:add reg_d, reg_s1, reg_s2  is op=0x36 & reg_d & reg_s1 ; reg_s2 {
-    reg_d = reg_s1 + reg_s2;
-}
-:sub reg_d, reg_s1, reg_s2  is op=0x37 & reg_d & reg_s1 ; reg_s2 {
-    reg_d = reg_s1 - reg_s2;
-}
-:and reg_d, reg_s1, reg_s2  is op=0xc4 & reg_d & reg_s1 ; reg_s2 {
-    reg_d = reg_s1 & reg_s2;
-}
-:or reg_d, reg_s1, reg_s2   is op=0xc5 & reg_d & reg_s1 ; reg_s2 {
-    reg_d = reg_s1 | reg_s2;
-}
-:xor reg_d, reg_s1, reg_s2  is op=0xc6 & reg_d & reg_s1 ; reg_s2 {
-    reg_d = reg_s1 ^ reg_s2;
-}
-:shr reg_d, reg_s1, imm8    is op=0xb0 & reg_d & reg_s1 ; imm8 {
-    reg_d = reg_s1 >> imm8;
-}
-:shl reg_d, reg_s1, imm8    is op=0xb4 & reg_d & reg_s1 ; imm8 {
-    reg_d = reg_s1 << imm8;
-}
-:mov reg_d, imm32           is op=0xfe & reg_d ; imm32 {
-    reg_d = imm32:4;
-}
-:mov reg_d, simm8           is op=0xf0 & reg_d ; simm8 {
-    reg_d = simm8:4;
-}
-
-# ---------------- memory ----------------
-
-:ld reg_d, [reg_s1, imm8]   is op=0x98 & reg_d & reg_s1 ; imm8 {
-    local addr:4 = reg_s1 + imm8;
-    reg_d = *[ram]:4 addr;
-}
-:st [reg_s1, imm8], reg_d   is op=0xa0 & reg_d & reg_s1 ; imm8 {
-    local addr:4 = reg_s1 + imm8;
-    *[ram]:4 addr = reg_d;
-}
-:push reg_s1                is op=0xf9 & reg_s1 {
-    sp = sp - 4;
-    *[ram]:4 sp = reg_s1;
-}
-:pop reg_d                  is op=0xfc & reg_d {
-    reg_d = *[ram]:4 sp;
-    sp = sp + 4;
-}
-
-# ---------------- control flow ----------------
-
-:call imm16                 is op=0xf4 ; imm16 [ dest = imm16; ] {
-    local target:4 = dest:4;
-    sp = sp - 4;
-    *[ram]:4 sp = inst_next;
-    call [target];
-}
-:ret                        is op=0xf8 {
-    local target:4 = *[ram]:4 sp;
-    sp = sp + 4;
-    return [target];
-}
-:bra imm16                  is op=0xe0 ; imm16 [ dest = inst_next + imm16; ] {
-    goto [dest:4];
-}
-:jmp imm32                  is op=0xf5 ; imm32 {
-    goto [imm32:4];
-}
-
-:cmp reg_s1, reg_s2         is op=0x38 & reg_s1 ; reg_s2 {
-    local diff:4 = reg_s1 - reg_s2;
-    Zf = (diff == 0);
-    Sf = (diff s< 0);
-    Cf = (reg_s1 < reg_s2);
-    Of = scarry(reg_s1, ~reg_s2);
-}
-
-# ---------------- engine MMIO (fuc5 adds secure variants) ----------------
-
-:iord reg_d, [reg_s1, imm8] is op=0xcf & reg_d & reg_s1 ; imm8 {
-    local addr:4 = reg_s1 + imm8;
-    reg_d = FalconIoRd(addr);
-}
-:iowr [reg_s1, imm8], reg_d is op=0xd0 & reg_d & reg_s1 ; imm8 {
-    local addr:4 = reg_s1 + imm8;
-    FalconIoWr(addr, reg_d);
-}
-
-# iords (secure-mode iord) - fuc5 only (TODO: confirm op byte)
-:iords reg_d, [reg_s1, imm8] is op=0xcd & reg_d & reg_s1 ; imm8 {
-    local addr:4 = reg_s1 + imm8;
-    reg_d = FalconIoRds(addr);
-}
-
-# iowrs (secure-mode iowr) - fuc5 only
-:iowrs [reg_s1, imm8], reg_d is op=0xce & reg_d & reg_s1 ; imm8 {
-    local addr:4 = reg_s1 + imm8;
-    FalconIoWrs(addr, reg_d);
-}
-
-# ---------------- crypt coprocessor (fuc5 only) ----------------
-
-# crypt subop, rA, rB - dispatch onto the AES coprocessor.
-# Real encoding is two bytes: 0xfa <subop:rA:rB>; we model it as an opaque
-# pcodeop with the subop byte as an argument (TODO refine into per-subop
-# constructors once envytools/fuc.c is mapped over).
-:crypt imm8, reg_d, reg_s2   is op=0xfa ; imm8 ; reg_d & reg_s2 {
-    FalconCrypt(imm8:1, reg_d, reg_s2);
-}
-
-# ---------------- misc ----------------
-
-:sleep                      is op=0xf6 { FalconSleep(); }
-:halt                       is op=0xf7 { FalconHalt(); return [0:4]; }
-:trap                       is op=0xf3 { FalconTrap(); }
-
-# xfer (xdld/xdst/xcld/xcst) - IMEM/DMEM DMA staging; modeled opaque for now.
-:xfer reg_s1, reg_s2        is op=0xfb & reg_s1 ; reg_s2 {
-    FalconXfer(reg_s1, reg_s2);
-}
+@include "falcon_alu.sinc"
+@include "falcon_memory.sinc"
+@include "falcon_flow.sinc"
+@include "falcon_io.sinc"
+@include "falcon_misc.sinc"
+@include "falcon_crypt.sinc"

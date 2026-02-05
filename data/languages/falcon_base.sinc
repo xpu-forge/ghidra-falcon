@@ -1,18 +1,25 @@
 # ============================================================================
 # NVIDIA Falcon (FUC) - Base SLEIGH definitions (shared across fuc4/fuc5)
 #
-# Status: SKELETON with real-opcode stubs. The Falcon ISA is publicly
-# documented by the envytools project (https://github.com/envytools/envytools);
-# encodings here are derived from that reference. Per-variant fuc4/fuc5
-# slaspecs extend this file with their differing encodings.
+# Falcon is the 32-bit little-endian custom-ISA microcontroller embedded in
+# NVIDIA GPUs.  It runs firmware for the PMU, SEC2 security engine, video
+# engines (MSPDEC/MSVLD/MSPPP/MSENC), display engine, and the GSP (GPU System
+# Processor) on Turing through Ampere.  Hopper-and-later GSP moves to a
+# RISC-V core (NV-RISCV) and is out of scope here - use Ghidra's mainline
+# RISC-V module for those images.  Falcon is NOT NVIDIA SASS (shader-core
+# ISA); see ghidra-cuda for SASS.
 #
-# Falcon is a 32-bit little-endian custom-ISA microcontroller. It is NOT the
-# same as NVIDIA SASS (shader-core ISA) - see ghidra-cuda for SASS. Falcon
-# runs on the PMU, SEC2, video engines, GSP (pre-Hopper), and other internal
-# orchestration units inside NVIDIA GPUs.
+# Canonical opcode reference: envytools envydis/falcon.c
+#   https://github.com/envytools/envytools/blob/master/envydis/falcon.c
+# Documentation: https://envytools.readthedocs.io/en/latest/hw/falcon/
+# Calling convention background: https://0x04.net/~mwk/Falcon.html
+# Crypt (fuc5) coprocessor: https://switchbrew.org/wiki/TSEC
 #
-# Hopper-and-later GSP firmware moves to RISC-V (NV-RISCV); use the mainline
-# Ghidra RISC-V module for those images.
+# Instruction width is variable.  All Falcon instructions begin with an
+# 8-bit "opcode byte" whose top two bits encode operand size for the ALU
+# family (b8/b16/b32) and whose low six bits select the primary opcode
+# table.  The full instruction is 2 to 6 bytes long depending on the
+# operands.  Multi-byte fields below are little-endian.
 # ============================================================================
 
 # ----------------------------------------------------------------------------
@@ -23,10 +30,11 @@ define alignment=1;
 
 # ----------------------------------------------------------------------------
 # Address spaces
-#   ram      : unified code+data view (Falcon has separate IMEM/DMEM tags but
-#              they share a flat 32-bit virtual addressing scheme post-MMU)
-#   io       : memory-mapped engine register space accessed via iord/iowr
-#   register : SLEIGH register file
+#   ram      : unified code+data view.  Falcon has separate IMEM (code) and
+#              DMEM (data) tags but they share a flat 32-bit virtual address
+#              space post-MMU; we model that single space.
+#   io       : memory-mapped engine register space (iord/iowr targets).
+#   register : SLEIGH register file.
 # ----------------------------------------------------------------------------
 define space ram      type=ram_space size=4 default;
 define space io       type=ram_space size=4;
@@ -40,8 +48,7 @@ define register offset=0x0000 size=4 [
     r8  r9  r10 r11 r12 r13 r14 r15
 ];
 
-# Byte / half-word aliases (Falcon supports b8/b16/b32 forms of most ALU ops).
-# Modeled as overlays for the low byte and low half of each GPR.
+# Byte aliases for the low byte of each GPR (b8 ALU forms).
 define register offset=0x0000 size=1 [
     r0b _ _ _ r1b _ _ _ r2b _ _ _ r3b _ _ _
     r4b _ _ _ r5b _ _ _ r6b _ _ _ r7b _ _ _
@@ -49,6 +56,7 @@ define register offset=0x0000 size=1 [
     r12b _ _ _ r13b _ _ _ r14b _ _ _ r15b _ _ _
 ];
 
+# Half-word aliases for the low 16 bits of each GPR (b16 ALU forms).
 define register offset=0x0000 size=2 [
     r0h _ r1h _ r2h _ r3h _
     r4h _ r5h _ r6h _ r7h _
@@ -59,44 +67,140 @@ define register offset=0x0000 size=2 [
 # ----------------------------------------------------------------------------
 # Special / control registers
 #   pc       : program counter
-#   sp       : stack pointer (grows down)
-#   flags    : condition flags (carry, sign, zero, overflow, ie0, ie1, ...)
+#   sp       : stack pointer (grows down, 32-bit aligned)
+#   flags    : packed condition flags (carry, sign, zero, overflow, ie*, is*)
 #   iv0/iv1  : interrupt vector pointers
 #   tv       : timer interrupt vector
-#   tstatus  : trap status
-#   sec      : security mode (selwureMode / heavy-secure / light-secure)
+#   tstatus  : trap status (sreg index 0xc)
+#   sec      : security mode (NS / LS / HS)
 #   xcbase   : code BAR base (IMEM xfer)
 #   xdbase   : data BAR base (DMEM xfer)
+#   xtargets : DMA target descriptor
+#   cx,cauth : crypt coprocessor state regs (fuc5 + crypt feature)
 # ----------------------------------------------------------------------------
 define register offset=0x0100 size=4 [
-    pc sp flags iv0 iv1 tv tstatus sec xcbase xdbase
+    pc sp flags iv0 iv1 tv tstatus sec xcbase xdbase xtargets cx cauth
 ];
 
 # Individual flag bits as 1-byte virtual registers for SLEIGH semantics.
+# Cf=carry, Of=overflow, Sf=sign, Zf=zero,
+# Ie0/Ie1=interrupt enable lvl0/1, Is0/Is1=interrupt-in-service lvl0/1,
+# Ta=trap-active.
 define register offset=0x0200 size=1 [
-    Cf Of Sf Zf  Ie0 Ie1 Iv0 Iv1
+    Cf Of Sf Zf  Ie0 Ie1 Is0 Is1  Ta _ _ _ _ _ _ _
+];
+
+# Crypt coprocessor registers $c0..$c7 (fuc5 only).  Modeled as 16-byte
+# slots since the AES engine operates on 128-bit blocks.
+define register offset=0x0300 size=16 [
+    c0 c1 c2 c3 c4 c5 c6 c7
 ];
 
 # Context register for SLEIGH context tracking (per-variant overrides).
-define register offset=0x0300 size=4 contextreg;
+define register offset=0x0400 size=4 contextreg;
 
 define context contextreg
     phase=(0,0) noflow
 ;
 
 # ----------------------------------------------------------------------------
-# Pcodeops representing semantics that don't lower naturally to inline
-# arithmetic - typically host-engine MMIO and the on-die crypto coprocessor.
-# Per-variant slaspecs should consume these from real opcodes.
+# Shared instruction tokens.
+#
+# The Falcon "instruction word" is up to 6 bytes long.  The first byte
+# carries `sz` (bits 6-7) and `op` (bits 0-5/0-7 depending on family).
+# Byte 1 carries two 4-bit register fields.  Byte 2 onwards carries the
+# operand bytes (imm8 / imm16 / imm32 / additional sub-op selectors).
 # ----------------------------------------------------------------------------
-define pcodeop FalconIoRd;       # iord: read engine MMIO at io[addr]
-define pcodeop FalconIoWr;       # iowr: write engine MMIO at io[addr]
-define pcodeop FalconIoRds;      # iords: secure-mode iord variant
-define pcodeop FalconIoWrs;      # iowrs: secure-mode iowr variant
-define pcodeop FalconCrypt;      # crypt: AES coprocessor dispatch (fuc5 +)
-define pcodeop FalconXfer;       # xdld/xdst/xcld: IMEM/DMEM DMA transfer
-define pcodeop FalconSleep;      # sleep: low-power wait for interrupt
-define pcodeop FalconHalt;       # exit / halt
-define pcodeop FalconTrap;       # bkpt / sw trap
-define pcodeop FalconBar;        # mulu/muls helpers, mem barriers, etc.
-define pcodeop FalconSetIntr;    # itlb/iret/sethi style interrupt control
+define token byte0(8)
+    sz      = (6,7)
+    sz_op   = (6,7)
+    op6     = (0,5)
+    op8     = (0,7)
+;
+
+define token byte1(8)
+    reg_a   = (0,3)
+    reg_b   = (4,7)
+    b1_lo   = (0,3)
+    b1_hi   = (4,7)
+;
+
+# byte2 fields:
+#   b2_lo / subop_lo : low nibble - typically a sub-op selector inside a
+#                      3-byte family (e.g. add/sub/and at 0x3c+suffix).
+#   b2_hi / subop_hi : high nibble - reused for reg_c (3-register dest)
+#                      or for a sub-op selector at the high nibble.
+#   imm8 / simm8     : whole byte as 8-bit immediate.
+#   creg_a / creg_b  : crypt-coprocessor register sub-fields for fuc5.
+define token byte2(8)
+    imm8    = (0,7)
+    simm8   = (0,7) signed
+    b2_lo   = (0,3)
+    b2_hi   = (4,7)
+    subop_lo= (0,3)
+    subop_hi= (4,7)
+    reg_c   = (4,7)
+    creg_b  = (0,3)
+    creg_a  = (4,7)
+;
+
+define token imm16t(16)
+    imm16   = (0,15)
+    simm16  = (0,15) signed
+;
+
+define token imm24t(24)
+    imm24   = (0,23)
+    simm24  = (0,23) signed
+;
+
+define token imm32t(32)
+    imm32   = (0,31)
+;
+
+# ----------------------------------------------------------------------------
+# Register-field attachments.  reg_a / reg_b live in byte1; reg_c / reg_d
+# live in byte2 (used by three-register and load-from-RR forms).
+# ----------------------------------------------------------------------------
+attach variables [ reg_a reg_b reg_c ] [
+    r0  r1  r2  r3  r4  r5  r6  r7
+    r8  r9  r10 r11 r12 r13 r14 r15
+];
+
+# Crypt registers $c0..$c7.  Bits 0-2 in byte2 select the crypt register;
+# the top bit of the nibble is reserved.
+attach variables [ creg_a creg_b ] [
+    c0 c1 c2 c3 c4 c5 c6 c7
+    _  _  _  _  _  _  _  _
+];
+
+# ----------------------------------------------------------------------------
+# Pcodeops representing semantics that don't lower naturally to inline
+# arithmetic - host-engine MMIO, on-die crypto coprocessor, DMA staging,
+# and other Falcon-specific side effects.
+# ----------------------------------------------------------------------------
+define pcodeop FalconIoRd;       # iord:  read engine MMIO at io[addr]
+define pcodeop FalconIoWr;       # iowr:  write engine MMIO at io[addr]
+define pcodeop FalconIoRds;      # iords: secure-mode iord
+define pcodeop FalconIoWrs;      # iowrs: secure-mode iowr
+define pcodeop FalconCrypt;      # crypt coprocessor scripted op (fuc5)
+define pcodeop FalconCryptImm;   # crypt immediate-mode op (fuc5)
+define pcodeop FalconXdLd;       # xdld:  DMEM -> external DMA stage
+define pcodeop FalconXdSt;       # xdst:  external -> DMEM DMA stage
+define pcodeop FalconXcLd;       # xcld:  IMEM code DMA
+define pcodeop FalconXdWait;     # xdwait: wait for DMA queue drain
+define pcodeop FalconXdFence;    # xdfence: DMA memory fence
+define pcodeop FalconXcWait;     # xcwait: code DMA wait
+define pcodeop FalconSleep;      # sleep: low-power wait for interrupt/flag
+define pcodeop FalconHalt;       # exit/halt
+define pcodeop FalconTrap;       # bkpt / sw trap (strap index passed in)
+define pcodeop FalconIret;       # interrupt return
+define pcodeop FalconItlb;       # itlb (Falcon TLB invalidate-by-tag)
+define pcodeop FalconPtlb;       # ptlb
+define pcodeop FalconVtlb;       # vtlb
+define pcodeop FalconSetPred;    # setp: load predicate flag
+define pcodeop FalconBitTest;    # xbit: extract a bit from flags/reg
+define pcodeop FalconMulu;       # mulu - unsigned multiply (no flag effect)
+define pcodeop FalconMuls;       # muls - signed multiply
+define pcodeop FalconSext;       # sext: sign-extend
+define pcodeop FalconHswap;      # hswap: half-swap (byte/half-word swap)

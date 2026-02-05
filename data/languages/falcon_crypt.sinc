@@ -1,0 +1,43 @@
+# ============================================================================
+# NVIDIA Falcon - Crypt coprocessor (fuc5 + F_CRYPT only)
+#
+# The crypt coprocessor is an on-die AES engine accessed via a small set of
+# scripted opcodes.  envytools envydis/falcon.c documents the family under
+# tabcocmd (script-mode commands) and tabm 0x{01..18}0cf2 (immediate-mode
+# "cixxx" variants).  Reference for security semantics:
+# https://switchbrew.org/wiki/TSEC
+#
+# At the SLEIGH level we surface every crypt opcode as a FalconCryptImm
+# pcodeop carrying the sub-op index so the decompiler does not try to
+# lift AES round semantics inline.  Downstream analyzers can rewrite
+# specific scripted sequences (key schedule, ECB encrypt, CMAC) to
+# higher-level annotations once a per-fuse signature corpus is available.
+#
+# Encoding: byte0 = 0xf2 ; byte1 = 0x0c (cocmd marker) ; byte2 = subop in
+# the low 5 bits.  envytools mask 0x001f0fff = byte0 + byte1-low-nibble +
+# byte2 bits 0-4.  We match byte2 as a full imm8 against the subop values.
+# ============================================================================
+
+:cimov     is op8=0xf2 ; reg_a=0xc & reg_b=0x0 ; imm8=0x01 { FalconCryptImm(1:1); }
+:cixsin    is op8=0xf2 ; reg_a=0xc & reg_b=0x0 ; imm8=0x02 { FalconCryptImm(2:1); }
+:cixsout   is op8=0xf2 ; reg_a=0xc & reg_b=0x0 ; imm8=0x03 { FalconCryptImm(3:1); }
+:cirnd     is op8=0xf2 ; reg_a=0xc & reg_b=0x0 ; imm8=0x04 { FalconCryptImm(4:1); }
+:cis0begin is op8=0xf2 ; reg_a=0xc & reg_b=0x0 ; imm8=0x05 { FalconCryptImm(5:1); }
+:cis0exec  is op8=0xf2 ; reg_a=0xc & reg_b=0x0 ; imm8=0x06 { FalconCryptImm(6:1); }
+:cis1begin is op8=0xf2 ; reg_a=0xc & reg_b=0x0 ; imm8=0x07 { FalconCryptImm(7:1); }
+:cis1exec  is op8=0xf2 ; reg_a=0xc & reg_b=0x0 ; imm8=0x08 { FalconCryptImm(8:1); }
+:cichmod   is op8=0xf2 ; reg_a=0xc & reg_b=0x0 ; imm8=0x0a { FalconCryptImm(0xa:1); }
+:cixor     is op8=0xf2 ; reg_a=0xc & reg_b=0x0 ; imm8=0x0b { FalconCryptImm(0xb:1); }
+:ciadd     is op8=0xf2 ; reg_a=0xc & reg_b=0x0 ; imm8=0x0c { FalconCryptImm(0xc:1); }
+:ciand     is op8=0xf2 ; reg_a=0xc & reg_b=0x0 ; imm8=0x0d { FalconCryptImm(0xd:1); }
+:cirev     is op8=0xf2 ; reg_a=0xc & reg_b=0x0 ; imm8=0x0e { FalconCryptImm(0xe:1); }
+:cigfmul   is op8=0xf2 ; reg_a=0xc & reg_b=0x0 ; imm8=0x0f { FalconCryptImm(0xf:1); }
+:cisecret  is op8=0xf2 ; reg_a=0xc & reg_b=0x0 ; imm8=0x10 { FalconCryptImm(0x10:1); }
+:cikeyreg  is op8=0xf2 ; reg_a=0xc & reg_b=0x0 ; imm8=0x11 { FalconCryptImm(0x11:1); }
+:cikexp    is op8=0xf2 ; reg_a=0xc & reg_b=0x0 ; imm8=0x12 { FalconCryptImm(0x12:1); }
+:cikrexp   is op8=0xf2 ; reg_a=0xc & reg_b=0x0 ; imm8=0x13 { FalconCryptImm(0x13:1); }
+:cienc     is op8=0xf2 ; reg_a=0xc & reg_b=0x0 ; imm8=0x14 { FalconCryptImm(0x14:1); }
+:cidec     is op8=0xf2 ; reg_a=0xc & reg_b=0x0 ; imm8=0x15 { FalconCryptImm(0x15:1); }
+:cisigcmp  is op8=0xf2 ; reg_a=0xc & reg_b=0x0 ; imm8=0x16 { FalconCryptImm(0x16:1); }
+:cisigenc  is op8=0xf2 ; reg_a=0xc & reg_b=0x0 ; imm8=0x17 { FalconCryptImm(0x17:1); }
+:cisigclr  is op8=0xf2 ; reg_a=0xc & reg_b=0x0 ; imm8=0x18 { FalconCryptImm(0x18:1); }

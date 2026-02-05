@@ -1,0 +1,75 @@
+# ============================================================================
+# NVIDIA Falcon - Miscellaneous / DMA / flag-manipulation instructions
+#
+# Catch-all for opcodes that don't belong in alu/memory/flow/io/crypt.
+# Sources: envytools envydis/falcon.c.
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# DMA wait/fence (byte0=0xf8 with byte1 low-nibble subop selectors).  These
+# are 2-byte instructions: byte0=0xf8, byte1=subop_lo (no operands).
+#   subop 0x3 : xdwait   wait for DMA queue to drain
+#   subop 0x6 : xdfence  DMA memory fence
+#   subop 0x7 : xcwait   code DMA wait
+# ----------------------------------------------------------------------------
+:xdwait   is op8=0xf8 ; b1_lo=0x3 & b1_hi=0x0 {
+    FalconXdWait();
+}
+:xdfence  is op8=0xf8 ; b1_lo=0x6 & b1_hi=0x0 {
+    FalconXdFence();
+}
+:xcwait   is op8=0xf8 ; b1_lo=0x7 & b1_hi=0x0 {
+    FalconXcWait();
+}
+
+# ----------------------------------------------------------------------------
+# itlb reg  - byte0=0xf9, byte1 low-nibble subop = 0x8, byte1 high = reg.
+# Falcon TLB invalidate by tag.  Modelled as a side-effecting pcodeop.
+# ----------------------------------------------------------------------------
+:itlb reg_b  is op8=0xf9 ; reg_b & b1_lo=0x8 {
+    FalconItlb(reg_b);
+}
+
+# ----------------------------------------------------------------------------
+# mulu reg, reg, imm8 / muls reg, reg, imm8 / sext reg, reg, imm8 (no size).
+# byte0 = 0xc0 (mulu), 0xc1 (muls), 0xc2 (sext); byte1 = reg_b<<4|reg_a;
+# byte2 = imm8.
+# ----------------------------------------------------------------------------
+:mulu reg_a, reg_b, imm8  is op8=0xc0 ; reg_a & reg_b ; imm8 {
+    reg_a = FalconMulu(reg_b, imm8:4);
+}
+:muls reg_a, reg_b, simm8  is op8=0xc1 ; reg_a & reg_b ; simm8 {
+    local s:4 = sext(simm8:1);
+    reg_a = FalconMuls(reg_b, s);
+}
+:sext reg_a, reg_b, imm8  is op8=0xc2 ; reg_a & reg_b ; imm8 {
+    reg_a = FalconSext(reg_b, imm8:4);
+}
+
+# ----------------------------------------------------------------------------
+# mulu / muls / sext - reg, reg (byte0=0xfd, byte2 subop_lo selects).
+#   subop_lo 0x0 mulu   0x1 muls   0x2 sext
+# ----------------------------------------------------------------------------
+:mulu reg_a, reg_b   is op8=0xfd ; reg_a & reg_b ; subop_lo=0x0 & subop_hi=0x0 {
+    reg_a = FalconMulu(reg_a, reg_b);
+}
+:muls reg_a, reg_b   is op8=0xfd ; reg_a & reg_b ; subop_lo=0x1 & subop_hi=0x0 {
+    reg_a = FalconMuls(reg_a, reg_b);
+}
+:sext reg_a, reg_b   is op8=0xfd ; reg_a & reg_b ; subop_lo=0x2 & subop_hi=0x0 {
+    reg_a = FalconSext(reg_a, reg_b);
+}
+
+# ----------------------------------------------------------------------------
+# hswap - byte0 = (sz<<6)|0x39 with byte2 subop_lo=0x3 ; swap halves of a reg.
+# Modelled via FalconHswap pcodeop.
+# ----------------------------------------------------------------------------
+:hswap^szSuf reg_a, reg_b  is op8=0x39 & szSuf ; reg_a & reg_b ; subop_lo=0x3 & subop_hi=0x0 {
+    reg_a = FalconHswap(reg_b);
+}
+:hswap^szSuf reg_a, reg_b  is op8=0x79 & szSuf ; reg_a & reg_b ; subop_lo=0x3 & subop_hi=0x0 {
+    reg_a = FalconHswap(reg_b);
+}
+:hswap^szSuf reg_a, reg_b  is op8=0xb9 & szSuf ; reg_a & reg_b ; subop_lo=0x3 & subop_hi=0x0 {
+    reg_a = FalconHswap(reg_b);
+}

@@ -1,0 +1,387 @@
+# ============================================================================
+# NVIDIA Falcon - ALU instructions (M1 family)
+#
+# This file covers the "sized arithmetic" family that dominates Falcon
+# firmware: add / adc / sub / sbb / shl / shr / sar / and / or / xor / not
+# / neg / mov / cmp / cmpu / cmps, each in b8, b16, and b32 widths.
+#
+# All sized-ALU opcodes use byte0 = (sz << 6) | sub_op, where sub_op is the
+# 6-bit primary opcode and sz selects width 0=b8 / 1=b16 / 2=b32.  The
+# semantics here always operate on the full 32-bit register file; the
+# b8/b16 forms truncate to the low 8/16 bits and (conceptually) leave the
+# high bits unchanged.  We model the full ALU effect on the 32-bit GPR
+# because Ghidra's decompiler integrates better with that; the size
+# suffix shows up as a mnemonic decoration so reverse engineers can still
+# see what the hardware actually executed.
+#
+# Encoding form summary (envytools envydis/falcon.c):
+#
+#   3-byte form A   reg,reg,imm8           byte0 sub_op = 0x10..0x17
+#   3-byte form B   reg,reg                byte0 sub_op = 0x3b, byte2 = subop_lo<<4
+#   3-byte form C   reg,reg,reg            byte0 sub_op = 0x3c, byte2 = reg3<<4|subop_lo
+#   3-byte form D   reg                    byte0 sub_op = 0x3d, byte2 = subop_lo
+#
+# All forms also exist in b8/b16/b32, so each constructor is multiplied by
+# the size sub-table.
+#
+# Token-combining rule reminder: SLEIGH only allows '&' between fields of
+# the same token.  Cross-token fields must be separated by ';' (advances
+# the decode cursor).  byte0 / byte1 / byte2 / imm16t / imm24t / imm32t
+# are all separate tokens.
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# Size sub-table - prints the "b8" / "b16" / "b32" suffix and constrains sz.
+# Used as a mnemonic decoration (the actual semantic effect of size is
+# captured in each constructor by selecting the correct register subview).
+# ----------------------------------------------------------------------------
+szSuf: "b8"  is sz=0  { }
+szSuf: "b16" is sz=1  { }
+szSuf: "b32" is sz=2  { }
+
+# ----------------------------------------------------------------------------
+# Form A : byte0 (sz<<6 | 0x1x), byte1 = reg_b<<4 | reg_a, byte2 = imm8.
+# Sub-opcodes (envytools tabsi rows at mask 0x3f):
+#   0x10 add   0x11 adc   0x12 sub   0x13 sbb
+#   0x14 shl   0x15 shr   0x17 sar
+# ----------------------------------------------------------------------------
+
+:add^szSuf reg_a, reg_b, imm8  is op8=0x10 & szSuf ; reg_a & reg_b ; imm8 {
+    reg_a = reg_b + imm8;
+}
+:add^szSuf reg_a, reg_b, imm8  is op8=0x50 & szSuf ; reg_a & reg_b ; imm8 {
+    reg_a = reg_b + imm8;
+}
+:add^szSuf reg_a, reg_b, imm8  is op8=0x90 & szSuf ; reg_a & reg_b ; imm8 {
+    reg_a = reg_b + imm8;
+}
+
+:adc^szSuf reg_a, reg_b, imm8  is op8=0x11 & szSuf ; reg_a & reg_b ; imm8 {
+    local c:4 = zext(Cf);
+    reg_a = reg_b + imm8 + c;
+}
+:adc^szSuf reg_a, reg_b, imm8  is op8=0x51 & szSuf ; reg_a & reg_b ; imm8 {
+    local c:4 = zext(Cf);
+    reg_a = reg_b + imm8 + c;
+}
+:adc^szSuf reg_a, reg_b, imm8  is op8=0x91 & szSuf ; reg_a & reg_b ; imm8 {
+    local c:4 = zext(Cf);
+    reg_a = reg_b + imm8 + c;
+}
+
+:sub^szSuf reg_a, reg_b, imm8  is op8=0x12 & szSuf ; reg_a & reg_b ; imm8 {
+    reg_a = reg_b - imm8;
+}
+:sub^szSuf reg_a, reg_b, imm8  is op8=0x52 & szSuf ; reg_a & reg_b ; imm8 {
+    reg_a = reg_b - imm8;
+}
+:sub^szSuf reg_a, reg_b, imm8  is op8=0x92 & szSuf ; reg_a & reg_b ; imm8 {
+    reg_a = reg_b - imm8;
+}
+
+:sbb^szSuf reg_a, reg_b, imm8  is op8=0x13 & szSuf ; reg_a & reg_b ; imm8 {
+    local c:4 = zext(Cf);
+    reg_a = reg_b - imm8 - c;
+}
+:sbb^szSuf reg_a, reg_b, imm8  is op8=0x53 & szSuf ; reg_a & reg_b ; imm8 {
+    local c:4 = zext(Cf);
+    reg_a = reg_b - imm8 - c;
+}
+:sbb^szSuf reg_a, reg_b, imm8  is op8=0x93 & szSuf ; reg_a & reg_b ; imm8 {
+    local c:4 = zext(Cf);
+    reg_a = reg_b - imm8 - c;
+}
+
+:shl^szSuf reg_a, reg_b, imm8  is op8=0x14 & szSuf ; reg_a & reg_b ; imm8 {
+    reg_a = reg_b << imm8;
+}
+:shl^szSuf reg_a, reg_b, imm8  is op8=0x54 & szSuf ; reg_a & reg_b ; imm8 {
+    reg_a = reg_b << imm8;
+}
+:shl^szSuf reg_a, reg_b, imm8  is op8=0x94 & szSuf ; reg_a & reg_b ; imm8 {
+    reg_a = reg_b << imm8;
+}
+
+:shr^szSuf reg_a, reg_b, imm8  is op8=0x15 & szSuf ; reg_a & reg_b ; imm8 {
+    reg_a = reg_b >> imm8;
+}
+:shr^szSuf reg_a, reg_b, imm8  is op8=0x55 & szSuf ; reg_a & reg_b ; imm8 {
+    reg_a = reg_b >> imm8;
+}
+:shr^szSuf reg_a, reg_b, imm8  is op8=0x95 & szSuf ; reg_a & reg_b ; imm8 {
+    reg_a = reg_b >> imm8;
+}
+
+:sar^szSuf reg_a, reg_b, imm8  is op8=0x17 & szSuf ; reg_a & reg_b ; imm8 {
+    reg_a = reg_b s>> imm8;
+}
+:sar^szSuf reg_a, reg_b, imm8  is op8=0x57 & szSuf ; reg_a & reg_b ; imm8 {
+    reg_a = reg_b s>> imm8;
+}
+:sar^szSuf reg_a, reg_b, imm8  is op8=0x97 & szSuf ; reg_a & reg_b ; imm8 {
+    reg_a = reg_b s>> imm8;
+}
+
+# ----------------------------------------------------------------------------
+# Form C : byte0 (sz<<6 | 0x3c), byte1 = reg_b<<4 | reg_a,
+#          byte2 = reg_c<<4 | subop_lo
+# Sub-ops (low nibble of byte2):
+#   0x0 add   0x1 adc   0x2 sub   0x3 sbb
+#   0x4 shl   0x5 shr   0x7 sar
+# Three-register form: rD = rS1 OP rS2, with rD = reg_c, rS1 = reg_b, rS2 = reg_a.
+# (Naming follows envytools: REG3 = dest, REG1 = src1, REG2 = src2.)
+# ----------------------------------------------------------------------------
+
+:add^szSuf reg_c, reg_b, reg_a  is op8=0x3c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x0 {
+    reg_c = reg_b + reg_a;
+}
+:add^szSuf reg_c, reg_b, reg_a  is op8=0x7c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x0 {
+    reg_c = reg_b + reg_a;
+}
+:add^szSuf reg_c, reg_b, reg_a  is op8=0xbc & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x0 {
+    reg_c = reg_b + reg_a;
+}
+
+:sub^szSuf reg_c, reg_b, reg_a  is op8=0x3c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x2 {
+    reg_c = reg_b - reg_a;
+}
+:sub^szSuf reg_c, reg_b, reg_a  is op8=0x7c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x2 {
+    reg_c = reg_b - reg_a;
+}
+:sub^szSuf reg_c, reg_b, reg_a  is op8=0xbc & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x2 {
+    reg_c = reg_b - reg_a;
+}
+
+:adc^szSuf reg_c, reg_b, reg_a  is op8=0x3c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x1 {
+    local c:4 = zext(Cf);
+    reg_c = reg_b + reg_a + c;
+}
+:adc^szSuf reg_c, reg_b, reg_a  is op8=0x7c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x1 {
+    local c:4 = zext(Cf);
+    reg_c = reg_b + reg_a + c;
+}
+:adc^szSuf reg_c, reg_b, reg_a  is op8=0xbc & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x1 {
+    local c:4 = zext(Cf);
+    reg_c = reg_b + reg_a + c;
+}
+
+:sbb^szSuf reg_c, reg_b, reg_a  is op8=0x3c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x3 {
+    local c:4 = zext(Cf);
+    reg_c = reg_b - reg_a - c;
+}
+:sbb^szSuf reg_c, reg_b, reg_a  is op8=0x7c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x3 {
+    local c:4 = zext(Cf);
+    reg_c = reg_b - reg_a - c;
+}
+:sbb^szSuf reg_c, reg_b, reg_a  is op8=0xbc & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x3 {
+    local c:4 = zext(Cf);
+    reg_c = reg_b - reg_a - c;
+}
+
+:shl^szSuf reg_c, reg_b, reg_a  is op8=0x3c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x4 {
+    reg_c = reg_b << reg_a;
+}
+:shl^szSuf reg_c, reg_b, reg_a  is op8=0x7c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x4 {
+    reg_c = reg_b << reg_a;
+}
+:shl^szSuf reg_c, reg_b, reg_a  is op8=0xbc & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x4 {
+    reg_c = reg_b << reg_a;
+}
+
+:shr^szSuf reg_c, reg_b, reg_a  is op8=0x3c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x5 {
+    reg_c = reg_b >> reg_a;
+}
+:shr^szSuf reg_c, reg_b, reg_a  is op8=0x7c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x5 {
+    reg_c = reg_b >> reg_a;
+}
+:shr^szSuf reg_c, reg_b, reg_a  is op8=0xbc & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x5 {
+    reg_c = reg_b >> reg_a;
+}
+
+:sar^szSuf reg_c, reg_b, reg_a  is op8=0x3c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x7 {
+    reg_c = reg_b s>> reg_a;
+}
+:sar^szSuf reg_c, reg_b, reg_a  is op8=0x7c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x7 {
+    reg_c = reg_b s>> reg_a;
+}
+:sar^szSuf reg_c, reg_b, reg_a  is op8=0xbc & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x7 {
+    reg_c = reg_b s>> reg_a;
+}
+
+# ----------------------------------------------------------------------------
+# Form D : byte0 (sz<<6 | 0x3d), byte1 = subop4<<4 | reg_a, byte2 = 0x00.
+# Single-register unary (envytools tabsi rows at mask 0x0f3f):
+#   subop4 0x0 not   0x1 neg   0x2 mov (fuc3+)  0x3 hswap
+#   subop4 0x4 clear 0x5 setf
+# ----------------------------------------------------------------------------
+
+:not^szSuf reg_b   is op8=0x3d & szSuf ; reg_b & b1_lo=0x0 {
+    reg_b = ~reg_b;
+}
+:not^szSuf reg_b   is op8=0x7d & szSuf ; reg_b & b1_lo=0x0 {
+    reg_b = ~reg_b;
+}
+:not^szSuf reg_b   is op8=0xbd & szSuf ; reg_b & b1_lo=0x0 {
+    reg_b = ~reg_b;
+}
+
+:neg^szSuf reg_b   is op8=0x3d & szSuf ; reg_b & b1_lo=0x1 {
+    reg_b = -reg_b;
+}
+:neg^szSuf reg_b   is op8=0x7d & szSuf ; reg_b & b1_lo=0x1 {
+    reg_b = -reg_b;
+}
+:neg^szSuf reg_b   is op8=0xbd & szSuf ; reg_b & b1_lo=0x1 {
+    reg_b = -reg_b;
+}
+
+:clear^szSuf reg_b is op8=0x3d & szSuf ; reg_b & b1_lo=0x4 {
+    reg_b = 0;
+}
+:clear^szSuf reg_b is op8=0x7d & szSuf ; reg_b & b1_lo=0x4 {
+    reg_b = 0;
+}
+:clear^szSuf reg_b is op8=0xbd & szSuf ; reg_b & b1_lo=0x4 {
+    reg_b = 0;
+}
+
+# ----------------------------------------------------------------------------
+# Bitwise reg-reg-imm8 family (envytools tabm rows at 0xc0/0xc1.../0xcc):
+#   byte0  0xc4 and   0xc5 or   0xc6 xor   0xc8 xbit   0xcc div   0xcd mod
+# (these are NOT sized - they only act on 32-bit regs)
+# ----------------------------------------------------------------------------
+
+:and reg_a, reg_b, imm8  is op8=0xc4 ; reg_a & reg_b ; imm8 {
+    reg_a = reg_b & imm8;
+}
+:or  reg_a, reg_b, imm8  is op8=0xc5 ; reg_a & reg_b ; imm8 {
+    reg_a = reg_b | imm8;
+}
+:xor reg_a, reg_b, imm8  is op8=0xc6 ; reg_a & reg_b ; imm8 {
+    reg_a = reg_b ^ imm8;
+}
+
+# Same family with 16-bit immediate (byte0 = 0xe4/0xe5/0xe6).
+:and reg_a, reg_b, imm16  is op8=0xe4 ; reg_a & reg_b ; imm16 {
+    reg_a = reg_b & imm16;
+}
+:or  reg_a, reg_b, imm16  is op8=0xe5 ; reg_a & reg_b ; imm16 {
+    reg_a = reg_b | imm16;
+}
+:xor reg_a, reg_b, imm16  is op8=0xe6 ; reg_a & reg_b ; imm16 {
+    reg_a = reg_b ^ imm16;
+}
+
+# Reg-reg variant (byte0 = 0xfd, subop4 in byte2 high nibble:
+#   0x0 mulu 0x1 muls 0x2 sext 0x4 and 0x5 or 0x6 xor 0x9 bset 0xa bclr 0xb btgl)
+# Encoding: byte0=0xfd, byte1 = reg_b<<4|reg_a, byte2 = subop4<<4 | 0.
+
+:and reg_a, reg_b  is op8=0xfd ; reg_a & reg_b ; subop_lo=0x4 & subop_hi=0x0 {
+    reg_a = reg_a & reg_b;
+}
+:or  reg_a, reg_b  is op8=0xfd ; reg_a & reg_b ; subop_lo=0x5 & subop_hi=0x0 {
+    reg_a = reg_a | reg_b;
+}
+:xor reg_a, reg_b  is op8=0xfd ; reg_a & reg_b ; subop_lo=0x6 & subop_hi=0x0 {
+    reg_a = reg_a ^ reg_b;
+}
+
+# Three-register bitwise (byte0=0xff, byte2 subop_lo selects op):
+#   0x4 and  0x5 or  0x6 xor
+:and reg_c, reg_b, reg_a  is op8=0xff ; reg_b & reg_a ; reg_c & subop_lo=0x4 {
+    reg_c = reg_b & reg_a;
+}
+:or  reg_c, reg_b, reg_a  is op8=0xff ; reg_b & reg_a ; reg_c & subop_lo=0x5 {
+    reg_c = reg_b | reg_a;
+}
+:xor reg_c, reg_b, reg_a  is op8=0xff ; reg_b & reg_a ; reg_c & subop_lo=0x6 {
+    reg_c = reg_b ^ reg_a;
+}
+
+# ----------------------------------------------------------------------------
+# mov reg, reg (fuc3+) - byte0 = (sz<<6)|0x39, byte1 = reg_b<<4|reg_a,
+# byte2 = subop4<<4 | 0 with subop_lo=0x2 selecting mov.
+# ----------------------------------------------------------------------------
+:mov^szSuf reg_a, reg_b  is op8=0x39 & szSuf ; reg_a & reg_b ; subop_lo=0x2 & subop_hi=0x0 {
+    reg_a = reg_b;
+}
+:mov^szSuf reg_a, reg_b  is op8=0x79 & szSuf ; reg_a & reg_b ; subop_lo=0x2 & subop_hi=0x0 {
+    reg_a = reg_b;
+}
+:mov^szSuf reg_a, reg_b  is op8=0xb9 & szSuf ; reg_a & reg_b ; subop_lo=0x2 & subop_hi=0x0 {
+    reg_a = reg_b;
+}
+
+# ----------------------------------------------------------------------------
+# Compare family.  Variants:
+#   byte0 sub_op = 0x30/0x31/0x32 (reg, imm via T(ol0))    not modeled at M1
+#   byte0 sub_op = 0x38 reg, reg, subop in byte2:
+#     0x4 cmpu  0x5 cmps  0x6 cmp (fuc3+)
+# Each produces Cf/Zf/Sf/Of from the subtraction reg_b - reg_a.
+# ----------------------------------------------------------------------------
+
+:cmpu^szSuf reg_b, reg_a  is op8=0x38 & szSuf ; reg_b & reg_a ; subop_lo=0x4 & subop_hi=0x0 {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0);
+    Sf = (diff s< 0);
+    Cf = (reg_b < reg_a);
+    Of = scarry(reg_b, ~reg_a);
+}
+:cmpu^szSuf reg_b, reg_a  is op8=0x78 & szSuf ; reg_b & reg_a ; subop_lo=0x4 & subop_hi=0x0 {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0);
+    Sf = (diff s< 0);
+    Cf = (reg_b < reg_a);
+    Of = scarry(reg_b, ~reg_a);
+}
+:cmpu^szSuf reg_b, reg_a  is op8=0xb8 & szSuf ; reg_b & reg_a ; subop_lo=0x4 & subop_hi=0x0 {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0);
+    Sf = (diff s< 0);
+    Cf = (reg_b < reg_a);
+    Of = scarry(reg_b, ~reg_a);
+}
+
+:cmps^szSuf reg_b, reg_a  is op8=0x38 & szSuf ; reg_b & reg_a ; subop_lo=0x5 & subop_hi=0x0 {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0);
+    Sf = (diff s< 0);
+    Cf = (reg_b s< reg_a);
+    Of = sborrow(reg_b, reg_a);
+}
+:cmps^szSuf reg_b, reg_a  is op8=0x78 & szSuf ; reg_b & reg_a ; subop_lo=0x5 & subop_hi=0x0 {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0);
+    Sf = (diff s< 0);
+    Cf = (reg_b s< reg_a);
+    Of = sborrow(reg_b, reg_a);
+}
+:cmps^szSuf reg_b, reg_a  is op8=0xb8 & szSuf ; reg_b & reg_a ; subop_lo=0x5 & subop_hi=0x0 {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0);
+    Sf = (diff s< 0);
+    Cf = (reg_b s< reg_a);
+    Of = sborrow(reg_b, reg_a);
+}
+
+:cmp^szSuf reg_b, reg_a   is op8=0x38 & szSuf ; reg_b & reg_a ; subop_lo=0x6 & subop_hi=0x0 {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0);
+    Sf = (diff s< 0);
+    Cf = (reg_b < reg_a);
+    Of = sborrow(reg_b, reg_a);
+}
+:cmp^szSuf reg_b, reg_a   is op8=0x78 & szSuf ; reg_b & reg_a ; subop_lo=0x6 & subop_hi=0x0 {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0);
+    Sf = (diff s< 0);
+    Cf = (reg_b < reg_a);
+    Of = sborrow(reg_b, reg_a);
+}
+:cmp^szSuf reg_b, reg_a   is op8=0xb8 & szSuf ; reg_b & reg_a ; subop_lo=0x6 & subop_hi=0x0 {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0);
+    Sf = (diff s< 0);
+    Cf = (reg_b < reg_a);
+    Of = sborrow(reg_b, reg_a);
+}

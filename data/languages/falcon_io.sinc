@@ -1,0 +1,90 @@
+# ============================================================================
+# NVIDIA Falcon - I/O instructions (engine MMIO)
+#
+# Falcon talks to the surrounding GPU via engine-MMIO accesses encoded as
+# iord / iowr (non-secure) and iords / iowrs (Heavy Secure mode only).
+# Two addressing forms exist per envytools envydis/falcon.c:
+#
+#   IORI : [reg + scaled_imm8 * 4]  -> base = reg_b, scaled by 4 (b32)
+#   IORR : [reg + reg * 4]          -> base = reg_b, index = reg_a
+#
+# We surface the engine-MMIO accesses as FalconIoRd / FalconIoWr pcodeops
+# so downstream analyzers can recognise them and the decompiler does not
+# inline the MMIO read as if it were normal memory.
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# iord reg, [reg + imm8 << 2]   - byte0 = 0xcf, byte1 = reg_b<<4|reg_a,
+# byte2 = imm8.  reg_a = dest, reg_b = base.
+# ----------------------------------------------------------------------------
+:iord reg_a, [reg_b, imm8]   is op8=0xcf ; reg_a & reg_b ; imm8 {
+    local addr:4 = reg_b + (imm8 << 2);
+    reg_a = FalconIoRd(addr);
+}
+
+# ----------------------------------------------------------------------------
+# iords reg, [reg + imm8 << 2]  - byte0 = 0xce  (secure-mode iord).
+# Heavy Secure only; on non-HS execution this faults.
+# ----------------------------------------------------------------------------
+:iords reg_a, [reg_b, imm8]  is op8=0xce ; reg_a & reg_b ; imm8 {
+    local addr:4 = reg_b + (imm8 << 2);
+    reg_a = FalconIoRds(addr);
+}
+
+# ----------------------------------------------------------------------------
+# iowr [reg + imm8 << 2], reg  - byte0 = 0xd0  (fuc4) / 0xf6 (fuc5).
+# Both byte0 values produce the same semantics.
+# ----------------------------------------------------------------------------
+:iowr [reg_b, imm8], reg_a   is op8=0xd0 ; reg_a & reg_b ; imm8 {
+    local addr:4 = reg_b + (imm8 << 2);
+    FalconIoWr(addr, reg_a);
+}
+:iowr [reg_b, imm8], reg_a   is op8=0xf6 ; reg_a & reg_b ; imm8 {
+    local addr:4 = reg_b + (imm8 << 2);
+    FalconIoWr(addr, reg_a);
+}
+
+# ----------------------------------------------------------------------------
+# iowrs [reg + imm8 << 2], reg  - byte0 = 0xd1 (fuc4) / 0xf7 (fuc5).
+# ----------------------------------------------------------------------------
+:iowrs [reg_b, imm8], reg_a  is op8=0xd1 ; reg_a & reg_b ; imm8 {
+    local addr:4 = reg_b + (imm8 << 2);
+    FalconIoWrs(addr, reg_a);
+}
+:iowrs [reg_b, imm8], reg_a  is op8=0xf7 ; reg_a & reg_b ; imm8 {
+    local addr:4 = reg_b + (imm8 << 2);
+    FalconIoWrs(addr, reg_a);
+}
+
+# ----------------------------------------------------------------------------
+# Register-indexed iowr / iowrs / xfer (byte0 = 0xfa, byte2 subop4 selects op):
+#   subop4 = 0x0  iowr  [reg_b + reg_a*4], <implicit>
+#   subop4 = 0x1  iowrs [reg_b + reg_a*4], <implicit>
+#   subop4 = 0x4  xcld  reg_b, reg_a      (code IMEM DMA)
+#   subop4 = 0x5  xdld  reg_b, reg_a      (data DMEM DMA load)
+#   subop4 = 0x6  xdst  reg_b, reg_a      (data DMEM DMA store)
+#   subop4 = 0x8  setp  reg_b, reg_a      (set predicate)
+# byte1 = reg_b<<4|reg_a (envytools reg1/reg2).  byte2 has subop4 in high
+# nibble and 0 in low nibble.
+# ----------------------------------------------------------------------------
+
+:iowr [reg_b, reg_a]   is op8=0xfa ; reg_b & reg_a ; subop_lo=0x0 & subop_hi=0x0 {
+    local addr:4 = reg_b + (reg_a << 2);
+    FalconIoWr(addr, reg_a);
+}
+:iowrs [reg_b, reg_a]  is op8=0xfa ; reg_b & reg_a ; subop_lo=0x1 & subop_hi=0x0 {
+    local addr:4 = reg_b + (reg_a << 2);
+    FalconIoWrs(addr, reg_a);
+}
+:xcld reg_b, reg_a     is op8=0xfa ; reg_b & reg_a ; subop_lo=0x4 & subop_hi=0x0 {
+    FalconXcLd(reg_b, reg_a);
+}
+:xdld reg_b, reg_a     is op8=0xfa ; reg_b & reg_a ; subop_lo=0x5 & subop_hi=0x0 {
+    FalconXdLd(reg_b, reg_a);
+}
+:xdst reg_b, reg_a     is op8=0xfa ; reg_b & reg_a ; subop_lo=0x6 & subop_hi=0x0 {
+    FalconXdSt(reg_b, reg_a);
+}
+:setp reg_b, reg_a     is op8=0xfa ; reg_b & reg_a ; subop_lo=0x8 & subop_hi=0x0 {
+    FalconSetPred(reg_b, reg_a);
+}

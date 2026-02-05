@@ -1,0 +1,104 @@
+# ============================================================================
+# NVIDIA Falcon - Memory and stack instructions
+#
+# Falcon memory access is byte-addressable into a unified 32-bit DMEM space.
+# Load/store size is encoded in byte0's sz bits exactly like the ALU family.
+# Offset forms:
+#   DATARI8/16/32   :  [reg + scaled_imm8]   (scale 1/2/4 for b8/b16/b32)
+#   DATAR           :  [reg]
+#   DATARR          :  [reg + reg_b * scale]
+#   DATA8SP, etc    :  [sp + scaled_imm8]
+#
+# We model the address in bytes (no scaling) for the b8 case and as
+# `reg + imm8 << sz` for b16/b32 to mirror envytools' off-field shift.
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# ld reg, [reg + imm8]   (3-byte form A reused for memory)
+# byte0 sub_op = 0x18 (sized).  reg_a = dest, reg_b = base.
+# ----------------------------------------------------------------------------
+:ld^szSuf reg_a, [reg_b, imm8]  is op8=0x18 & szSuf ; reg_a & reg_b ; imm8 {
+    local addr:4 = reg_b + imm8;
+    reg_a = *[ram]:1 addr;
+}
+:ld^szSuf reg_a, [reg_b, imm8]  is op8=0x58 & szSuf ; reg_a & reg_b ; imm8 {
+    local addr:4 = reg_b + (imm8 << 1);
+    reg_a = *[ram]:2 addr;
+}
+:ld^szSuf reg_a, [reg_b, imm8]  is op8=0x98 & szSuf ; reg_a & reg_b ; imm8 {
+    local addr:4 = reg_b + (imm8 << 2);
+    reg_a = *[ram]:4 addr;
+}
+
+# ----------------------------------------------------------------------------
+# st [reg + imm8], reg   (byte0 sub_op = 0x35, fuc5)
+# byte1 = reg_b<<4|reg_a, byte2 = imm8.  reg_b = base, reg_a = value.
+# ----------------------------------------------------------------------------
+:st^szSuf [reg_b, imm8], reg_a  is op8=0x35 & szSuf ; reg_a & reg_b ; imm8 {
+    local addr:4 = reg_b + imm8;
+    *[ram]:1 addr = reg_a:1;
+}
+:st^szSuf [reg_b, imm8], reg_a  is op8=0x75 & szSuf ; reg_a & reg_b ; imm8 {
+    local addr:4 = reg_b + (imm8 << 1);
+    *[ram]:2 addr = reg_a:2;
+}
+:st^szSuf [reg_b, imm8], reg_a  is op8=0xb5 & szSuf ; reg_a & reg_b ; imm8 {
+    local addr:4 = reg_b + (imm8 << 2);
+    *[ram]:4 addr = reg_a;
+}
+
+# ----------------------------------------------------------------------------
+# ld reg, [reg + reg * scale]    - three-register indexed load.
+# byte0 sub_op = 0x3c with byte2 subop_lo = 0x8 (envytools 0x0008003c).
+# Form: reg_c = mem[reg_b + reg_a << sz]
+# ----------------------------------------------------------------------------
+:ld^szSuf reg_c, [reg_b, reg_a]  is op8=0x3c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x8 {
+    local addr:4 = reg_b + reg_a;
+    reg_c = *[ram]:1 addr;
+}
+:ld^szSuf reg_c, [reg_b, reg_a]  is op8=0x7c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x8 {
+    local addr:4 = reg_b + (reg_a << 1);
+    reg_c = *[ram]:2 addr;
+}
+:ld^szSuf reg_c, [reg_b, reg_a]  is op8=0xbc & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x8 {
+    local addr:4 = reg_b + (reg_a << 2);
+    reg_c = *[ram]:4 addr;
+}
+
+# ----------------------------------------------------------------------------
+# push reg   - 2-byte (byte0=0xf9, byte1 low nibble = 0x0, high = REG1).
+# Encoded as `reg_b & b1_lo=0`.
+# ----------------------------------------------------------------------------
+:push reg_b    is op8=0xf9 ; reg_b & b1_lo=0x0 {
+    sp = sp - 4;
+    *[ram]:4 sp = reg_b;
+}
+
+# ----------------------------------------------------------------------------
+# pop reg    - 2-byte (byte0=0xfc, byte1 low = 0, byte1 high = REG1).
+# ----------------------------------------------------------------------------
+:pop reg_b     is op8=0xfc ; reg_b & b1_lo=0x0 {
+    reg_b = *[ram]:4 sp;
+    sp = sp + 4;
+}
+
+# ----------------------------------------------------------------------------
+# add sp, reg  - 2-byte (byte0=0xf9, byte1 low = 0x1, byte1 high = REG1).
+# ----------------------------------------------------------------------------
+:add "sp", reg_b  is op8=0xf9 ; reg_b & b1_lo=0x1 {
+    sp = sp + reg_b;
+}
+
+# ----------------------------------------------------------------------------
+# mov reg, sreg / mov sreg, reg  - 3-byte family at byte0=0xfe.
+# byte2 subop_lo selects direction: 0=write SREG, 1=read SREG.
+# byte1 = reg_b<<4|reg_a (envytools REG1 in high, REG2 in low).  Without
+# modelling every named SREG slot we surface both as a register move and
+# leave the sreg index visible via reg_b.
+# ----------------------------------------------------------------------------
+:mov reg_a, reg_b  is op8=0xfe ; reg_a & reg_b ; subop_lo=0x0 & subop_hi=0x0 {
+    reg_a = reg_b;
+}
+:mov reg_a, reg_b  is op8=0xfe ; reg_a & reg_b ; subop_lo=0x1 & subop_hi=0x0 {
+    reg_a = reg_b;
+}
