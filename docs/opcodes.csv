@@ -1,0 +1,67 @@
+hex,decimal,mnemonic,category,operands,description,source
+0x10,16,addb8,alu,"reg_a,reg_b,imm8","b8 add reg,reg,imm8 (rA=rB+imm8)",envydis/falcon.c:tabsi
+0x50,80,addb16,alu,"reg_a,reg_b,imm8","b16 add reg,reg,imm8",envydis/falcon.c:tabsi
+0x90,144,addb32,alu,"reg_a,reg_b,imm8","b32 add reg,reg,imm8",envydis/falcon.c:tabsi
+0x11,17,adcb8,alu,"reg_a,reg_b,imm8","b8 add-with-carry",envydis/falcon.c:tabsi
+0x51,81,adcb16,alu,"reg_a,reg_b,imm8","b16 add-with-carry",envydis/falcon.c:tabsi
+0x91,145,adcb32,alu,"reg_a,reg_b,imm8","b32 add-with-carry",envydis/falcon.c:tabsi
+0x12,18,subb8,alu,"reg_a,reg_b,imm8","b8 sub reg,reg,imm8",envydis/falcon.c:tabsi
+0x52,82,subb16,alu,"reg_a,reg_b,imm8","b16 sub reg,reg,imm8",envydis/falcon.c:tabsi
+0x92,146,subb32,alu,"reg_a,reg_b,imm8","b32 sub reg,reg,imm8",envydis/falcon.c:tabsi
+0x13,19,sbbb8,alu,"reg_a,reg_b,imm8","b8 sub-with-borrow",envydis/falcon.c:tabsi
+0x53,83,sbbb16,alu,"reg_a,reg_b,imm8","b16 sub-with-borrow",envydis/falcon.c:tabsi
+0x93,147,sbbb32,alu,"reg_a,reg_b,imm8","b32 sub-with-borrow",envydis/falcon.c:tabsi
+0x14,20,shlb8,alu,"reg_a,reg_b,imm8","b8 shift left logical",envydis/falcon.c:tabsi
+0x54,84,shlb16,alu,"reg_a,reg_b,imm8","b16 shift left logical",envydis/falcon.c:tabsi
+0x94,148,shlb32,alu,"reg_a,reg_b,imm8","b32 shift left logical",envydis/falcon.c:tabsi
+0x15,21,shrb8,alu,"reg_a,reg_b,imm8","b8 shift right logical",envydis/falcon.c:tabsi
+0x55,85,shrb16,alu,"reg_a,reg_b,imm8","b16 shift right logical",envydis/falcon.c:tabsi
+0x95,149,shrb32,alu,"reg_a,reg_b,imm8","b32 shift right logical",envydis/falcon.c:tabsi
+0x17,23,sarb8,alu,"reg_a,reg_b,imm8","b8 shift right arithmetic",envydis/falcon.c:tabsi
+0x57,87,sarb16,alu,"reg_a,reg_b,imm8","b16 shift right arithmetic",envydis/falcon.c:tabsi
+0x97,151,sarb32,alu,"reg_a,reg_b,imm8","b32 shift right arithmetic",envydis/falcon.c:tabsi
+0x18,24,ldb8,memory,"reg_a,[reg_b,imm8]","b8 load DMEM",envydis/falcon.c:tabsi
+0x58,88,ldb16,memory,"reg_a,[reg_b,imm8]","b16 load DMEM (offset<<1)",envydis/falcon.c:tabsi
+0x98,152,ldb32,memory,"reg_a,[reg_b,imm8]","b32 load DMEM (offset<<2)",envydis/falcon.c:tabsi
+0x35,53,stb8,memory,"[reg_b,imm8],reg_a","b8 store DMEM (fuc5)",envydis/falcon.c:tabsi
+0x75,117,stb16,memory,"[reg_b,imm8],reg_a","b16 store DMEM",envydis/falcon.c:tabsi
+0xb5,181,stb32,memory,"[reg_b,imm8],reg_a","b32 store DMEM",envydis/falcon.c:tabsi
+0x38,56,cmpu/cmps/cmp_sized,alu,"reg_b,reg_a","b8 compare (byte2 subop selects unsigned/signed/eq)",envydis/falcon.c:tabsi
+0x78,120,cmpu/cmps/cmp_sized,alu,"reg_b,reg_a","b16 compare",envydis/falcon.c:tabsi
+0xb8,184,cmpu/cmps/cmp_sized,alu,"reg_b,reg_a","b32 compare",envydis/falcon.c:tabsi
+0x39,57,mov_sized,alu,"reg_a,reg_b","b8 mov reg,reg (fuc3+, byte2 subop=2)",envydis/falcon.c:tabsi
+0x79,121,mov_sized,alu,"reg_a,reg_b","b16 mov reg,reg",envydis/falcon.c:tabsi
+0xb9,185,mov_sized,alu,"reg_a,reg_b","b32 mov reg,reg",envydis/falcon.c:tabsi
+0x3c,60,three_reg_alu_b8,alu,"reg_c,reg_b,reg_a","b8 add/sub/adc/sbb/shl/shr/sar (byte2 subop)",envydis/falcon.c:tabsi
+0x7c,124,three_reg_alu_b16,alu,"reg_c,reg_b,reg_a","b16 add/sub/etc",envydis/falcon.c:tabsi
+0xbc,188,three_reg_alu_b32,alu,"reg_c,reg_b,reg_a","b32 add/sub/etc",envydis/falcon.c:tabsi
+0x3d,61,unary_sized_b8,alu,"reg_b","b8 not/neg/mov/hswap/clear (byte1-low subop)",envydis/falcon.c:tabsi
+0x7d,125,unary_sized_b16,alu,"reg_b","b16 unary",envydis/falcon.c:tabsi
+0xbd,189,unary_sized_b32,alu,"reg_b","b32 unary",envydis/falcon.c:tabsi
+0x3e,62,lbra,flow,"imm24","absolute long branch (fuc4+)",envydis/falcon.c:tabsi
+0x7e,126,lcall,flow,"imm24","absolute long call (fuc4+)",envydis/falcon.c:tabsi
+0xc0,192,mulu,alu,"reg_a,reg_b,imm8","unsigned multiply",envydis/falcon.c:tabm
+0xc1,193,muls,alu,"reg_a,reg_b,simm8","signed multiply",envydis/falcon.c:tabm
+0xc2,194,sext,alu,"reg_a,reg_b,imm8","sign-extend at bit position imm8",envydis/falcon.c:tabm
+0xc4,196,and,alu,"reg_a,reg_b,imm8","bitwise AND with imm8",envydis/falcon.c:tabm
+0xc5,197,or,alu,"reg_a,reg_b,imm8","bitwise OR with imm8",envydis/falcon.c:tabm
+0xc6,198,xor,alu,"reg_a,reg_b,imm8","bitwise XOR with imm8",envydis/falcon.c:tabm
+0xce,206,iords,io,"reg_a,[reg_b,imm8]","secure-mode iord",envydis/falcon.c:tabm
+0xcf,207,iord,io,"reg_a,[reg_b,imm8]","engine MMIO read",envydis/falcon.c:tabm
+0xd0,208,iowr,io,"[reg_b,imm8],reg_a","engine MMIO write (fuc4 form)",envydis/falcon.c:tabm
+0xd1,209,iowrs,io,"[reg_b,imm8],reg_a","secure iowr (fuc4 form)",envydis/falcon.c:tabm
+0xe0,224,bra,flow,"simm16","unconditional branch (3-byte pc-rel)",envydis/falcon.c:tabsi
+0xe4,228,and16,alu,"reg_a,reg_b,imm16","bitwise AND with imm16",envydis/falcon.c:tabm
+0xe5,229,or16,alu,"reg_a,reg_b,imm16","bitwise OR with imm16",envydis/falcon.c:tabm
+0xe6,230,xor16,alu,"reg_a,reg_b,imm16","bitwise XOR with imm16",envydis/falcon.c:tabm
+0xf2,242,crypt_dispatch,crypt,"<subop>","crypt coprocessor immediate-mode (23 sub-ops)",envydis/falcon.c:tabm
+0xf4,244,bra_or_call_pcrel,flow,"<sub-op>","predicated branch / call by sub-op in byte1",envydis/falcon.c:tabm
+0xf6,246,iowr_fuc5,io,"[reg_b,imm8],reg_a","engine MMIO write (fuc5 form)",envydis/falcon.c:tabm
+0xf7,247,iowrs_fuc5,io,"[reg_b,imm8],reg_a","secure iowr (fuc5 form)",envydis/falcon.c:tabm
+0xf8,248,ret/iret/exit/xdwait/xdfence/xcwait/trap,flow,"<subop>","byte1-subop dispatched return/trap family",envydis/falcon.c:tabm
+0xf9,249,push/call/bra/itlb/add_sp,memory,"<subop>","byte1-subop dispatched stack/control",envydis/falcon.c:tabm
+0xfa,250,iowr_indexed/xfer/setp,io,"reg_b,reg_a","byte2-subop reg-indexed iowr / DMA / predicate",envydis/falcon.c:tabm
+0xfc,252,pop,memory,"reg_b","stack pop",envydis/falcon.c:tabm
+0xfd,253,mulu_rr/muls_rr/sext_rr/and_rr/or_rr/xor_rr,alu,"reg_a,reg_b","reg-reg mul/sext/bitwise (byte2 subop)",envydis/falcon.c:tabm
+0xfe,254,mov_sreg,memory,"reg_a,reg_b","mov between GPR and special register",envydis/falcon.c:tabm
+0xff,255,three_reg_bitwise,alu,"reg_c,reg_b,reg_a","3-reg and/or/xor/mulu/muls/sext/extr/extrs/xbit/div/mod/iord/iords",envydis/falcon.c:tabm
