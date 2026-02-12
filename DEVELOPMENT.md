@@ -44,6 +44,23 @@ $GHIDRA_INSTALL_DIR/support/sleigh -a data/languages
 gradle buildExtension
 ```
 
+## Canonical iteration playbook
+
+This is the loop shared with sister repos (`ghidra-intelgpu`, `ghidra-cuda`,
+`ghidra-amdgpu`):
+
+```
+1. Find unknown bytes: run reference disassembler on the same bytes
+   For Falcon: envydis -V fuc5 <binary> | less
+2. Match encoding from docs/opcodes.csv and docs/ENCODING.md
+3. Add constructor to the appropriate topic .sinc file
+   (falcon_alu.sinc, falcon_memory.sinc, falcon_flow.sinc, ...)
+4. Update docs/opcodes.csv with the new entry (source key from envydis/fuc.c)
+5. Recompile: $GHIDRA_INSTALL_DIR/support/sleigh -a data/languages
+6. Run DumpUnknown.java headless to confirm UNKNOWN count dropped
+7. Add binary to tests/corpus/ for regression
+```
+
 ## Recovering / verifying opcodes
 
 Useful artifacts and references:
@@ -72,6 +89,15 @@ Useful artifacts and references:
 - **Secure mode transitions** - `$sec` register and the corresponding entry/
   exit sequences. The analyzer doesn't track these yet; it's a high-value
   follow-up.
+
+## Running tests locally
+
+```bash
+python3 -m pytest tests/ -v
+```
+
+`tests/test_sleigh_compile.py` requires `GHIDRA_INSTALL_DIR` to point to a
+Ghidra install with `support/sleigh` (otherwise the test skips).
 
 ## CI
 

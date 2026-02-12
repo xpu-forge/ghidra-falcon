@@ -4,11 +4,13 @@ A Ghidra processor module for disassembling **NVIDIA Falcon** (FUC)
 firmware - the 32-bit little-endian custom-ISA microcontroller embedded in
 NVIDIA GPUs.
 
-**Status: scaffold + partial opcode stubs.** Common ALU, memory, control-flow,
-and engine-MMIO instructions have skeleton constructors derived from
-[envytools](https://github.com/envytools/envytools); fields marked `TODO`
-need verification against captured firmware before being trusted. The pipeline
-compiles cleanly and is ready to grow.
+**Status: M1 sized-arith family.** ~75 ALU
+constructors plus memory/flow/io/crypt/misc, all sourced from
+[envytools](https://github.com/envytools/envytools) `envydis/fuc.c`. Both
+fuc4 and fuc5 variants compile cleanly via `sleigh -a data/languages`.
+Reference oracle (`envydis`) is documented in `DEVELOPMENT.md`. No
+real-firmware decode-coverage diff yet — `tests/corpus/` is empty pending
+firmware-blob access. See `PLAN.md` for M2–M5.
 
 ## What is Falcon?
 
@@ -27,8 +29,8 @@ Falcon is **distinct from CUDA SASS**, which runs on the shader cores. See
 
 | Variant | Era                          | Variant ID            | Status |
 |---------|------------------------------|-----------------------|--------|
-| fuc4    | Kepler / Maxwell / Pascal    | `Falcon:LE:32:fuc4`   | Partial stubs |
-| fuc5    | Volta / Turing / Ampere      | `Falcon:LE:32:fuc5`   | Partial stubs |
+| fuc4    | Kepler / Maxwell / Pascal    | `Falcon:LE:32:fuc4`   | M1: sized arith + memory/flow/io/misc |
+| fuc5    | Volta / Turing / Ampere      | `Falcon:LE:32:fuc5`   | M1 + crypt-coprocessor immediate ops |
 
 ### What's not in scope
 
@@ -66,17 +68,46 @@ with - and being able to evolve them together - is worth the duplication.
 ghidra-falcon/
 ├── data/languages/             # SLEIGH module
 │   ├── falcon.ldefs            # variant registry (fuc4, fuc5)
-│   ├── falcon.pspec            # processor spec (PC, GPRs, IV0/IV1, TV, ...)
-│   ├── falcon.cspec            # compiler spec (placeholder __falcon_call ABI)
-│   ├── falcon_base.sinc        # registers, address spaces, pcodeops
-│   ├── falcon_fuc4.slaspec     # fuc4 instruction table (partial)
-│   └── falcon_fuc5.slaspec     # fuc5 instruction table (partial, + crypt)
+│   ├── falcon.pspec            # processor spec
+│   ├── falcon.cspec            # compiler spec (placeholder ABI)
+│   ├── falcon_base.sinc        # registers, address spaces, pcodeops, tokens
+│   ├── falcon_alu.sinc         # M1: sized add/adc/sub/sbb/shl/shr/sar/and/or/xor/not/...
+│   ├── falcon_memory.sinc      # ld/st/push/pop/add-sp/mov-sreg
+│   ├── falcon_flow.sinc        # bra/lbra/call/lcall/ret/iret/exit/trap
+│   ├── falcon_io.sinc          # iord/iords/iowr/iowrs engine-MMIO
+│   ├── falcon_crypt.sinc       # fuc5 immediate-mode crypt opcodes
+│   ├── falcon_misc.sinc        # xdwait/xdfence/xcwait/itlb/mulu/muls/...
+│   ├── falcon_fuc4.slaspec     # @include topic .sinc files
+│   └── falcon_fuc5.slaspec     # @include topic .sinc files + crypt
+├── docs/
+│   ├── ENCODING.md             # instruction encoding reference (envytools-derived)
+│   ├── opcodes.csv             # machine-readable opcode table
+│   ├── REFERENCES.md           # cited sources
+│   ├── RISK_ASSESSMENT.md
+│   ├── STIG_CHECKLIST.md
+│   └── SUPPLY_CHAIN.md
+├── scripts/
+│   ├── AnalyzeFalcon.java      # orchestrator
+│   ├── DumpUnknown.java
+│   ├── DisassembleAll.java     # force-disassemble executable blocks
+│   ├── DisassembleEntry.java
+│   ├── DecompToFile.java
+│   ├── DecompileTest.java
+│   ├── PrintDisassembly.java
+│   ├── decode_coverage.py
+│   ├── opcode_frequency.py
+│   ├── validate_sleigh.sh
+│   ├── ci_test.sh
+│   └── generate_sbom.py
+├── tests/
+│   ├── conftest.py
+│   ├── test_sleigh_compile.py
+│   └── test_decode_coverage.py
 ├── src/main/java/falcon/
 │   ├── FalconAnalyzer.java     # iord/iowr/crypt annotator
 │   └── FalconLoader.java       # placeholder raw loader
-├── docs/                       # research notes (TBD)
-├── scripts/                    # helper scripts (TBD)
-├── tests/                      # SLEIGH compile tests (TBD)
+├── PLAN.md                     # M1–M5 milestone roadmap
+├── DEVELOPMENT.md
 └── build.gradle, ghidra.gradle, settings.gradle, extension.properties
 ```
 
@@ -98,6 +129,18 @@ This produces `dist/ghidra_<version>_ghidra-falcon.zip`. Install via
 $GHIDRA_INSTALL_DIR/support/sleigh -a data/languages
 ```
 
+Expected output: `2 languages successfully compiled`.
+
+### Run tests
+
+```bash
+python3 -m pytest tests/
+```
+
+`test_sleigh_compile.py` invokes `sleigh -a data/languages` and asserts
+both variants compile; `test_decode_coverage.py` exercises the opcode
+table loader against a synthetic blob built from M1 sized-arith opcodes.
+
 ## How to extend
 
 1. Cross-reference an opcode against `envyas/fuc.c` in envytools.
@@ -116,6 +159,13 @@ $GHIDRA_INSTALL_DIR/support/sleigh -a data/languages
 - [ghidra-intelgpu](https://github.com/cwright7101/ghidra-intelgpu) - Intel Gen9-Xe2
 - [ghidra-applegpu](https://github.com/cwright7101/ghidra-applegpu) - Apple AGX
 - [ghidra-tpu](https://github.com/cwright7101/ghidra-tpu) - Google TPU
+- [ghidra-aie](https://github.com/cwright7101/ghidra-aie) - AMD Versal AI Engine
+- [ghidra-tenstorrent](https://github.com/cwright7101/ghidra-tenstorrent) - Tenstorrent Tensix
+- [ghidra-hexagon](https://github.com/cwright7101/ghidra-hexagon) - Qualcomm Hexagon + HVX/HMX
+- [ghidra-mali](https://github.com/cwright7101/ghidra-mali) - ARM Mali
+- [ghidra-adreno](https://github.com/cwright7101/ghidra-adreno) - Qualcomm Adreno
+- [ghidra-ane](https://github.com/cwright7101/ghidra-ane) - Apple Neural Engine
+- [ghidra-rvv](https://github.com/cwright7101/ghidra-rvv) - RISC-V Vector + matrix exts
 
 ## License
 
