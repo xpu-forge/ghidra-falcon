@@ -25,7 +25,7 @@ sits inside NVIDIA GPUs. It runs the firmware for, among other things:
 - Display engine helpers, ACR (Access Controlled Region) loaders, etc.
 
 Falcon is **distinct from CUDA SASS**, which runs on the shader cores. See
-[ghidra-cuda](https://github.com/cwright7101/ghidra-cuda) for SASS.
+[ghidra-cuda](https://github.com/xpu-forge/ghidra-cuda) for SASS.
 
 | Variant | Era                          | Variant ID            | Status |
 |---------|------------------------------|-----------------------|--------|
@@ -37,7 +37,7 @@ Falcon is **distinct from CUDA SASS**, which runs on the shader cores. See
 - **fuc0 / fuc3** - older Fermi-era Falcon. Could be added; not a priority.
 - **NV-RISCV / GSP on Hopper+** - newer GSP firmware switched to a RISC-V core
   (NV-RISCV). Use Ghidra's mainline RISC-V module for those images.
-- **CUDA SASS** - see [ghidra-cuda](https://github.com/cwright7101/ghidra-cuda).
+- **CUDA SASS** - see [ghidra-cuda](https://github.com/xpu-forge/ghidra-cuda).
 
 ## Prior art
 
@@ -154,18 +154,18 @@ table loader against a synthetic blob built from M1 sized-arith opcodes.
 
 ## Related repositories
 
-- [ghidra-cuda](https://github.com/cwright7101/ghidra-cuda) - NVIDIA SASS (shader-core ISA)
-- [ghidra-amdgpu](https://github.com/cwright7101/ghidra-amdgpu) - AMD RDNA/CDNA
-- [ghidra-intelgpu](https://github.com/cwright7101/ghidra-intelgpu) - Intel Gen9-Xe2
-- [ghidra-applegpu](https://github.com/cwright7101/ghidra-applegpu) - Apple AGX
-- [ghidra-tpu](https://github.com/cwright7101/ghidra-tpu) - Google TPU
-- [ghidra-aie](https://github.com/cwright7101/ghidra-aie) - AMD Versal AI Engine
-- [ghidra-tenstorrent](https://github.com/cwright7101/ghidra-tenstorrent) - Tenstorrent Tensix
-- [ghidra-hexagon](https://github.com/cwright7101/ghidra-hexagon) - Qualcomm Hexagon + HVX/HMX
-- [ghidra-mali](https://github.com/cwright7101/ghidra-mali) - ARM Mali
-- [ghidra-adreno](https://github.com/cwright7101/ghidra-adreno) - Qualcomm Adreno
-- [ghidra-ane](https://github.com/cwright7101/ghidra-ane) - Apple Neural Engine
-- [ghidra-rvv](https://github.com/cwright7101/ghidra-rvv) - RISC-V Vector + matrix exts
+- [ghidra-cuda](https://github.com/xpu-forge/ghidra-cuda) - NVIDIA SASS (shader-core ISA)
+- [ghidra-amdgpu](https://github.com/xpu-forge/ghidra-amdgpu) - AMD RDNA/CDNA
+- [ghidra-intelgpu](https://github.com/xpu-forge/ghidra-intelgpu) - Intel Gen9-Xe2
+- [ghidra-applegpu](https://github.com/xpu-forge/ghidra-applegpu) - Apple AGX
+- [ghidra-tpu](https://github.com/xpu-forge/ghidra-tpu) - Google TPU
+- [ghidra-aie](https://github.com/xpu-forge/ghidra-aie) - AMD Versal AI Engine
+- [ghidra-tenstorrent](https://github.com/xpu-forge/ghidra-tenstorrent) - Tenstorrent Tensix
+- [ghidra-hexagon](https://github.com/xpu-forge/ghidra-hexagon) - Qualcomm Hexagon + HVX/HMX
+- [ghidra-mali](https://github.com/xpu-forge/ghidra-mali) - ARM Mali
+- [ghidra-adreno](https://github.com/xpu-forge/ghidra-adreno) - Qualcomm Adreno
+- [ghidra-ane](https://github.com/xpu-forge/ghidra-ane) - Apple Neural Engine
+- [ghidra-rvv](https://github.com/xpu-forge/ghidra-rvv) - RISC-V Vector + matrix exts
 
 ## License
 
