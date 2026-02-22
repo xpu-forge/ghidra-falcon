@@ -31,6 +31,29 @@ class TestOpcodeTable:
         assert 0x12 in table, "subb8 should be in table"
         assert 0x18 in table, "andb8 should be in table"
 
+    def test_opcode_table_has_m2_ops(self):
+        """M2 — encoding-completeness additions.
+
+        Verifies the wide-immediate mov forms, two-register byte2-subop arith,
+        and bitfield/extract/divide/modulo imm8/imm16 families landed in the
+        opcode table.  Encoding bytes from envydis/falcon.c (tabsi+tabm).
+        """
+        csv_path = PROJECT_DIR / "docs" / "opcodes.csv"
+        table = load_opcode_table(str(csv_path))
+        # Wide-immediate mov family (F_FUC5P) — falcon.c:358-360, 512.
+        assert 0x00 in table, "mov reg, simm8 (F_FUC5P) should be in table"
+        assert 0x40 in table, "mov reg, simm16 (F_FUC5P) should be in table"
+        assert 0x80 in table, "mov reg, simm24 (F_FUC5P) should be in table"
+        assert 0xd0 in table, "mov reg, imm32 (F_FUC5P) should be in table"
+        # 2-register byte2-subop sized arith family — falcon.c:445-453.
+        assert 0x3b in table, "b8 reg-reg add/sub/... should be in table"
+        assert 0x7b in table, "b16 reg-reg add/sub/... should be in table"
+        assert 0xbb in table, "b32 reg-reg add/sub/... should be in table"
+        # Bitfield / extract / divide / modulo (imm8 + imm16 variants).
+        for op in (0xc3, 0xc7, 0xc8, 0xcb, 0xcc, 0xcd,
+                   0xe3, 0xe7, 0xeb, 0xec, 0xed):
+            assert op in table, f"opcode {hex(op)} should be in table"
+
     def test_nonexistent_csv_returns_empty(self):
         table = load_opcode_table('/nonexistent/path.csv')
         assert table == {}

@@ -116,6 +116,8 @@ define token byte0(8)
     sz_op   = (6,7)
     op6     = (0,5)
     op8     = (0,7)
+    op_hi   = (4,7)
+    reg_d   = (0,3)
 ;
 
 define token byte1(8)
@@ -162,7 +164,7 @@ define token imm32t(32)
 # Register-field attachments.  reg_a / reg_b live in byte1; reg_c / reg_d
 # live in byte2 (used by three-register and load-from-RR forms).
 # ----------------------------------------------------------------------------
-attach variables [ reg_a reg_b reg_c ] [
+attach variables [ reg_a reg_b reg_c reg_d ] [
     r0  r1  r2  r3  r4  r5  r6  r7
     r8  r9  r10 r11 r12 r13 r14 r15
 ];

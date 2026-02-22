@@ -385,3 +385,353 @@ szSuf: "b32" is sz=2  { }
     Cf = (reg_b < reg_a);
     Of = sborrow(reg_b, reg_a);
 }
+
+# ============================================================================
+# M2 — encoding-completeness additions.
+#
+# Adds the form-B reg-reg encodings with byte2-high-nibble sub-op selectors,
+# completes the form-C reg-reg-reg shift-with-carry variants, models the
+# fuc5 wide-immediate mov forms, and pulls in the byte0=0xc3/0xc7/0xc8/
+# 0xcb/0xcc/0xcd bitfield/extract/divide families with their imm16
+# counterparts at byte0=0xe3/0xe7/0xeb/0xec/0xed.  Bitwise reg-reg
+# (bset/bclr/btgl) and the 3-reg bitwise extension are also added.
+#
+# Source rows in envydis envydis/falcon.c (lines per upstream master):
+#   tabsi 0x...003b group (reg-reg w/ subop_hi)   — falcon.c:445-453
+#   tabsi 0x...003c group, shlc/shrc completion    — falcon.c:465-466
+#   tabsi 0x..0/0x..40/0x..80 (F_FUC5P mov FIMM)   — falcon.c:358-360
+#   tabm  0x000000d0 (F_FUC5P mov FIMM32)          — falcon.c:512
+#   tabm  0xc3/0xc7/0xc8/0xcb/0xcc/0xcd imm8       — falcon.c:495-503
+#   tabm  0xe3/0xe7/0xeb/0xec/0xed imm16           — falcon.c:516-523
+#   tabm  0x...00fd bset/bclr/btgl reg-reg         — falcon.c:648-650
+#   tabm  0x...00ff extrs/extr/xbit/div/mod 3-reg  — falcon.c:664-671
+#
+# Token notes:
+#   op_hi  = byte0 bits 4-7  (high nibble of opcode byte)
+#   reg_d  = byte0 bits 0-3  (used by wide-imm mov as REG0)
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# Form B (envydis tabsi 0x...003b): byte0 = (sz<<6)|0x3b,
+# byte1 = reg_b<<4|reg_a (REG1 in hi, REG2 in lo),
+# byte2 = subop_hi<<4 | 0x0.   Two-register sized arith where subop_hi
+# selects the operation.  Falcon writes the result back into REG1 (reg_b).
+#
+# Subop codes from envydis row offsets `0x000N003b`:
+#   0x0 add   0x1 adc   0x2 sub   0x3 sbb
+#   0x4 shl   0x5 shr   0x7 sar
+#   0xc shlc  0xd shrc
+# Note REG1 is destination; REG2 is source ("rD op= rS").
+# ----------------------------------------------------------------------------
+
+:add^szSuf reg_b, reg_a  is op8=0x3b & szSuf ; reg_b & reg_a ; subop_lo=0x0 & subop_hi=0x0 {
+    reg_b = reg_b + reg_a;
+}
+:add^szSuf reg_b, reg_a  is op8=0x7b & szSuf ; reg_b & reg_a ; subop_lo=0x0 & subop_hi=0x0 {
+    reg_b = reg_b + reg_a;
+}
+:add^szSuf reg_b, reg_a  is op8=0xbb & szSuf ; reg_b & reg_a ; subop_lo=0x0 & subop_hi=0x0 {
+    reg_b = reg_b + reg_a;
+}
+
+:adc^szSuf reg_b, reg_a  is op8=0x3b & szSuf ; reg_b & reg_a ; subop_lo=0x1 & subop_hi=0x0 {
+    local c:4 = zext(Cf);
+    reg_b = reg_b + reg_a + c;
+}
+:adc^szSuf reg_b, reg_a  is op8=0x7b & szSuf ; reg_b & reg_a ; subop_lo=0x1 & subop_hi=0x0 {
+    local c:4 = zext(Cf);
+    reg_b = reg_b + reg_a + c;
+}
+:adc^szSuf reg_b, reg_a  is op8=0xbb & szSuf ; reg_b & reg_a ; subop_lo=0x1 & subop_hi=0x0 {
+    local c:4 = zext(Cf);
+    reg_b = reg_b + reg_a + c;
+}
+
+:sub^szSuf reg_b, reg_a  is op8=0x3b & szSuf ; reg_b & reg_a ; subop_lo=0x2 & subop_hi=0x0 {
+    reg_b = reg_b - reg_a;
+}
+:sub^szSuf reg_b, reg_a  is op8=0x7b & szSuf ; reg_b & reg_a ; subop_lo=0x2 & subop_hi=0x0 {
+    reg_b = reg_b - reg_a;
+}
+:sub^szSuf reg_b, reg_a  is op8=0xbb & szSuf ; reg_b & reg_a ; subop_lo=0x2 & subop_hi=0x0 {
+    reg_b = reg_b - reg_a;
+}
+
+:sbb^szSuf reg_b, reg_a  is op8=0x3b & szSuf ; reg_b & reg_a ; subop_lo=0x3 & subop_hi=0x0 {
+    local c:4 = zext(Cf);
+    reg_b = reg_b - reg_a - c;
+}
+:sbb^szSuf reg_b, reg_a  is op8=0x7b & szSuf ; reg_b & reg_a ; subop_lo=0x3 & subop_hi=0x0 {
+    local c:4 = zext(Cf);
+    reg_b = reg_b - reg_a - c;
+}
+:sbb^szSuf reg_b, reg_a  is op8=0xbb & szSuf ; reg_b & reg_a ; subop_lo=0x3 & subop_hi=0x0 {
+    local c:4 = zext(Cf);
+    reg_b = reg_b - reg_a - c;
+}
+
+:shl^szSuf reg_b, reg_a  is op8=0x3b & szSuf ; reg_b & reg_a ; subop_lo=0x4 & subop_hi=0x0 {
+    reg_b = reg_b << reg_a;
+}
+:shl^szSuf reg_b, reg_a  is op8=0x7b & szSuf ; reg_b & reg_a ; subop_lo=0x4 & subop_hi=0x0 {
+    reg_b = reg_b << reg_a;
+}
+:shl^szSuf reg_b, reg_a  is op8=0xbb & szSuf ; reg_b & reg_a ; subop_lo=0x4 & subop_hi=0x0 {
+    reg_b = reg_b << reg_a;
+}
+
+:shr^szSuf reg_b, reg_a  is op8=0x3b & szSuf ; reg_b & reg_a ; subop_lo=0x5 & subop_hi=0x0 {
+    reg_b = reg_b >> reg_a;
+}
+:shr^szSuf reg_b, reg_a  is op8=0x7b & szSuf ; reg_b & reg_a ; subop_lo=0x5 & subop_hi=0x0 {
+    reg_b = reg_b >> reg_a;
+}
+:shr^szSuf reg_b, reg_a  is op8=0xbb & szSuf ; reg_b & reg_a ; subop_lo=0x5 & subop_hi=0x0 {
+    reg_b = reg_b >> reg_a;
+}
+
+:sar^szSuf reg_b, reg_a  is op8=0x3b & szSuf ; reg_b & reg_a ; subop_lo=0x7 & subop_hi=0x0 {
+    reg_b = reg_b s>> reg_a;
+}
+:sar^szSuf reg_b, reg_a  is op8=0x7b & szSuf ; reg_b & reg_a ; subop_lo=0x7 & subop_hi=0x0 {
+    reg_b = reg_b s>> reg_a;
+}
+:sar^szSuf reg_b, reg_a  is op8=0xbb & szSuf ; reg_b & reg_a ; subop_lo=0x7 & subop_hi=0x0 {
+    reg_b = reg_b s>> reg_a;
+}
+
+# shlc / shrc - rotate-through-carry forms (envydis subop_lo 0xc / 0xd at 0x3b).
+:shlc^szSuf reg_b, reg_a  is op8=0x3b & szSuf ; reg_b & reg_a ; subop_lo=0xc & subop_hi=0x0 {
+    local c:4 = zext(Cf);
+    Cf = ((reg_b >> 31) & 1) != 0;
+    reg_b = (reg_b << reg_a) | c;
+}
+:shlc^szSuf reg_b, reg_a  is op8=0x7b & szSuf ; reg_b & reg_a ; subop_lo=0xc & subop_hi=0x0 {
+    local c:4 = zext(Cf);
+    Cf = ((reg_b >> 31) & 1) != 0;
+    reg_b = (reg_b << reg_a) | c;
+}
+:shlc^szSuf reg_b, reg_a  is op8=0xbb & szSuf ; reg_b & reg_a ; subop_lo=0xc & subop_hi=0x0 {
+    local c:4 = zext(Cf);
+    Cf = ((reg_b >> 31) & 1) != 0;
+    reg_b = (reg_b << reg_a) | c;
+}
+
+:shrc^szSuf reg_b, reg_a  is op8=0x3b & szSuf ; reg_b & reg_a ; subop_lo=0xd & subop_hi=0x0 {
+    local c:4 = zext(Cf) << 31;
+    Cf = (reg_b & 1) != 0;
+    reg_b = (reg_b >> reg_a) | c;
+}
+:shrc^szSuf reg_b, reg_a  is op8=0x7b & szSuf ; reg_b & reg_a ; subop_lo=0xd & subop_hi=0x0 {
+    local c:4 = zext(Cf) << 31;
+    Cf = (reg_b & 1) != 0;
+    reg_b = (reg_b >> reg_a) | c;
+}
+:shrc^szSuf reg_b, reg_a  is op8=0xbb & szSuf ; reg_b & reg_a ; subop_lo=0xd & subop_hi=0x0 {
+    local c:4 = zext(Cf) << 31;
+    Cf = (reg_b & 1) != 0;
+    reg_b = (reg_b >> reg_a) | c;
+}
+
+# ----------------------------------------------------------------------------
+# Form C completion (envydis tabsi 0x...003c): shlc / shrc 3-register variants.
+# subop_lo 0xc = shlc, 0xd = shrc.   reg_c = dest, reg_b = src1, reg_a = src2.
+# ----------------------------------------------------------------------------
+
+:shlc^szSuf reg_c, reg_b, reg_a  is op8=0x3c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0xc {
+    local c:4 = zext(Cf);
+    Cf = ((reg_b >> 31) & 1) != 0;
+    reg_c = (reg_b << reg_a) | c;
+}
+:shlc^szSuf reg_c, reg_b, reg_a  is op8=0x7c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0xc {
+    local c:4 = zext(Cf);
+    Cf = ((reg_b >> 31) & 1) != 0;
+    reg_c = (reg_b << reg_a) | c;
+}
+:shlc^szSuf reg_c, reg_b, reg_a  is op8=0xbc & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0xc {
+    local c:4 = zext(Cf);
+    Cf = ((reg_b >> 31) & 1) != 0;
+    reg_c = (reg_b << reg_a) | c;
+}
+
+:shrc^szSuf reg_c, reg_b, reg_a  is op8=0x3c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0xd {
+    local c:4 = zext(Cf) << 31;
+    Cf = (reg_b & 1) != 0;
+    reg_c = (reg_b >> reg_a) | c;
+}
+:shrc^szSuf reg_c, reg_b, reg_a  is op8=0x7c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0xd {
+    local c:4 = zext(Cf) << 31;
+    Cf = (reg_b & 1) != 0;
+    reg_c = (reg_b >> reg_a) | c;
+}
+:shrc^szSuf reg_c, reg_b, reg_a  is op8=0xbc & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0xd {
+    local c:4 = zext(Cf) << 31;
+    Cf = (reg_b & 1) != 0;
+    reg_c = (reg_b >> reg_a) | c;
+}
+
+# ----------------------------------------------------------------------------
+# Wide-immediate mov forms (envydis tabsi rows F_FUC5P at falcon.c:358-360
+# and tabm row at falcon.c:512).
+#
+#   byte0 = 0x00 | reg_d_low_nibble (sz=0)  →  mov regD, simm8       (2 bytes)
+#   byte0 = 0x40 | reg_d_low_nibble (sz=1)  →  mov regD, simm16      (3 bytes)
+#   byte0 = 0x80 | reg_d_low_nibble (sz=2)  →  mov regD, simm24      (4 bytes)
+#   byte0 = 0xd0 | reg_d_low_nibble         →  mov regD, imm32       (5 bytes)
+#
+# The destination register lives in byte0 bits 0-3 (REG0 in envydis),
+# attached above as `reg_d`.   `op_hi` matches just bits 4-7 so the
+# constructor matches all 16 register encodings.
+# ----------------------------------------------------------------------------
+
+:mov reg_d, simm8   is op_hi=0x0 & reg_d ; simm8 {
+    reg_d = sext(simm8:1);
+}
+:mov reg_d, simm16  is op_hi=0x4 & reg_d ; simm16 {
+    reg_d = sext(simm16:2);
+}
+:mov reg_d, simm24  is op_hi=0x8 & reg_d ; simm24 {
+    reg_d = sext(simm24:3);
+}
+:mov reg_d, imm32   is op_hi=0xd & reg_d ; imm32 {
+    reg_d = imm32;
+}
+
+# ----------------------------------------------------------------------------
+# Bitfield / extract / divide / modulo with imm8 operand (envydis tabm rows
+# at 0xc3, 0xc7, 0xc8, 0xcb, 0xcc, 0xcd — falcon.c:495-503).
+# byte0 selects op, byte1 = reg_b<<4|reg_a, byte2 = imm8.
+# ----------------------------------------------------------------------------
+
+:extrs reg_a, reg_b, imm8  is op8=0xc3 ; reg_a & reg_b ; imm8 {
+    # Sign-extract bitfield - imm8 packs position (low 5) + width (high 3).
+    local pos:4 = imm8 & 0x1f;
+    local wid:4 = (imm8 >> 5) + 1;
+    local raw:4 = (reg_b >> pos) & ((1 << wid) - 1);
+    local sb:4  = (raw >> (wid - 1)) & 1;
+    local mask:4 = (-sb) << wid;
+    reg_a = raw | mask;
+}
+:extr  reg_a, reg_b, imm8  is op8=0xc7 ; reg_a & reg_b ; imm8 {
+    local pos:4 = imm8 & 0x1f;
+    local wid:4 = (imm8 >> 5) + 1;
+    reg_a = (reg_b >> pos) & ((1 << wid) - 1);
+}
+:xbit  reg_a, reg_b, imm8  is op8=0xc8 ; reg_a & reg_b ; imm8 {
+    reg_a = (reg_b >> imm8) & 1;
+}
+:ins   reg_a, reg_b, imm8  is op8=0xcb ; reg_a & reg_b ; imm8 {
+    local pos:4 = imm8 & 0x1f;
+    local wid:4 = (imm8 >> 5) + 1;
+    local mask:4 = ((1 << wid) - 1) << pos;
+    reg_a = (reg_a & ~mask) | ((reg_b << pos) & mask);
+}
+:div   reg_a, reg_b, imm8  is op8=0xcc ; reg_a & reg_b ; imm8 {
+    reg_a = reg_b / imm8;
+}
+:mod   reg_a, reg_b, imm8  is op8=0xcd ; reg_a & reg_b ; imm8 {
+    reg_a = reg_b % imm8;
+}
+
+# ----------------------------------------------------------------------------
+# Same family with imm16 operand (envydis tabm rows at 0xe3, 0xe7, 0xeb,
+# 0xec, 0xed — falcon.c:516-523).
+# byte0, byte1 = reg_b<<4|reg_a, byte2/3 = imm16 little-endian.
+# ----------------------------------------------------------------------------
+
+:extrs reg_a, reg_b, imm16  is op8=0xe3 ; reg_a & reg_b ; imm16 {
+    local pos:4 = imm16 & 0x1f;
+    local wid:4 = ((imm16 >> 5) & 0x1f) + 1;
+    local raw:4 = (reg_b >> pos) & ((1 << wid) - 1);
+    local sb:4  = (raw >> (wid - 1)) & 1;
+    local mask:4 = (-sb) << wid;
+    reg_a = raw | mask;
+}
+:extr  reg_a, reg_b, imm16  is op8=0xe7 ; reg_a & reg_b ; imm16 {
+    local pos:4 = imm16 & 0x1f;
+    local wid:4 = ((imm16 >> 5) & 0x1f) + 1;
+    reg_a = (reg_b >> pos) & ((1 << wid) - 1);
+}
+:ins   reg_a, reg_b, imm16  is op8=0xeb ; reg_a & reg_b ; imm16 {
+    local pos:4 = imm16 & 0x1f;
+    local wid:4 = ((imm16 >> 5) & 0x1f) + 1;
+    local mask:4 = ((1 << wid) - 1) << pos;
+    reg_a = (reg_a & ~mask) | ((reg_b << pos) & mask);
+}
+:div   reg_a, reg_b, imm16  is op8=0xec ; reg_a & reg_b ; imm16 {
+    reg_a = reg_b / imm16;
+}
+:mod   reg_a, reg_b, imm16  is op8=0xed ; reg_a & reg_b ; imm16 {
+    reg_a = reg_b % imm16;
+}
+
+# ----------------------------------------------------------------------------
+# Reg-reg bset/bclr/btgl (envydis tabm rows at 0x...00fd, subops 0x9/0xa/0xb
+# — falcon.c:648-650).
+# byte0=0xfd, byte1=reg_b<<4|reg_a, byte2 = subop_hi<<4 (subop_lo here is 0).
+#
+# Wait — envydis encodes the bset/bclr/btgl REG-REG subops in the *low*
+# nibble of byte2 (mask 0x000f00ff): bit 8 = byte1 bit 0, bits 9-11 = byte1
+# bits 1-3, bits 16-19 = byte2 low nibble.  So in our byte-token model
+# subop_lo (byte2 bits 0-3) selects the op.
+# ----------------------------------------------------------------------------
+
+:bset reg_a, reg_b  is op8=0xfd ; reg_a & reg_b ; subop_lo=0x9 & subop_hi=0x0 {
+    reg_a = reg_a | (1 << reg_b);
+}
+:bclr reg_a, reg_b  is op8=0xfd ; reg_a & reg_b ; subop_lo=0xa & subop_hi=0x0 {
+    reg_a = reg_a & ~(1 << reg_b);
+}
+:btgl reg_a, reg_b  is op8=0xfd ; reg_a & reg_b ; subop_lo=0xb & subop_hi=0x0 {
+    reg_a = reg_a ^ (1 << reg_b);
+}
+
+# ----------------------------------------------------------------------------
+# Three-register bitfield/extract/divide (envydis tabm rows at 0x...00ff,
+# subops 0x3/0x7/0x8/0xc/0xd — falcon.c:664-671).
+# byte0=0xff, byte1=reg_b<<4|reg_a, byte2=reg_c<<4|subop_lo.
+# ----------------------------------------------------------------------------
+
+:extrs reg_c, reg_b, reg_a  is op8=0xff ; reg_b & reg_a ; reg_c & subop_lo=0x3 {
+    local pos:4 = reg_a & 0x1f;
+    local wid:4 = ((reg_a >> 5) & 0x1f) + 1;
+    local raw:4 = (reg_b >> pos) & ((1 << wid) - 1);
+    local sb:4  = (raw >> (wid - 1)) & 1;
+    local mask:4 = (-sb) << wid;
+    reg_c = raw | mask;
+}
+:extr  reg_c, reg_b, reg_a  is op8=0xff ; reg_b & reg_a ; reg_c & subop_lo=0x7 {
+    local pos:4 = reg_a & 0x1f;
+    local wid:4 = ((reg_a >> 5) & 0x1f) + 1;
+    reg_c = (reg_b >> pos) & ((1 << wid) - 1);
+}
+:xbit  reg_c, reg_b, reg_a  is op8=0xff ; reg_b & reg_a ; reg_c & subop_lo=0x8 {
+    reg_c = (reg_b >> reg_a) & 1;
+}
+:div   reg_c, reg_b, reg_a  is op8=0xff ; reg_b & reg_a ; reg_c & subop_lo=0xc {
+    reg_c = reg_b / reg_a;
+}
+:mod   reg_c, reg_b, reg_a  is op8=0xff ; reg_b & reg_a ; reg_c & subop_lo=0xd {
+    reg_c = reg_b % reg_a;
+}
+
+# ----------------------------------------------------------------------------
+# FLAGS bset/bclr/btgl from a register (envydis tabm rows at 0x09f9,
+# 0x0af9, 0x0bf9 — falcon.c:617-619).
+# byte0=0xf9, byte1 low nibble = subop (0x9/0xa/0xb), byte1 high = reg.
+# These manipulate the architectural FLAGS register; we approximate by
+# touching the individual flag varnodes whose layout is opaque, so we
+# delegate the bit operation to a host-side pcodeop helper instead of
+# trying to model every flag bit's offset.  Bit index = reg_b value.
+# ----------------------------------------------------------------------------
+
+:bset "flags", reg_b  is op8=0xf9 ; reg_b & b1_lo=0x9 {
+    flags = flags | (1 << reg_b);
+}
+:bclr "flags", reg_b  is op8=0xf9 ; reg_b & b1_lo=0xa {
+    flags = flags & ~(1 << reg_b);
+}
+:btgl "flags", reg_b  is op8=0xf9 ; reg_b & b1_lo=0xb {
+    flags = flags ^ (1 << reg_b);
+}
+

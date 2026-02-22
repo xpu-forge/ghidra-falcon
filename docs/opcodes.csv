@@ -65,3 +65,21 @@ hex,decimal,mnemonic,category,operands,description,source
 0xfd,253,mulu_rr/muls_rr/sext_rr/and_rr/or_rr/xor_rr,alu,"reg_a,reg_b","reg-reg mul/sext/bitwise (byte2 subop)",envydis/falcon.c:tabm
 0xfe,254,mov_sreg,memory,"reg_a,reg_b","mov between GPR and special register",envydis/falcon.c:tabm
 0xff,255,three_reg_bitwise,alu,"reg_c,reg_b,reg_a","3-reg and/or/xor/mulu/muls/sext/extr/extrs/xbit/div/mod/iord/iords",envydis/falcon.c:tabm
+0x00,0,mov_fimm8s,alu,"reg_d,simm8","mov reg, simm8 (F_FUC5P, 2-byte form)",envydis/falcon.c:tabsi
+0x40,64,mov_fimm16s,alu,"reg_d,simm16","mov reg, simm16 (F_FUC5P, 3-byte form)",envydis/falcon.c:tabsi
+0x80,128,mov_fimm24s,alu,"reg_d,simm24","mov reg, simm24 (F_FUC5P, 4-byte form)",envydis/falcon.c:tabsi
+0xd0,208,mov_fimm32,alu,"reg_d,imm32","mov reg, imm32 (F_FUC5P, 5-byte form)",envydis/falcon.c:tabm
+0x3b,59,two_reg_alu_b8,alu,"reg_b,reg_a","b8 add/adc/sub/sbb/shl/shr/sar/shlc/shrc reg-reg (byte2 subop_lo)",envydis/falcon.c:tabsi
+0x7b,123,two_reg_alu_b16,alu,"reg_b,reg_a","b16 reg-reg arith",envydis/falcon.c:tabsi
+0xbb,187,two_reg_alu_b32,alu,"reg_b,reg_a","b32 reg-reg arith",envydis/falcon.c:tabsi
+0xc3,195,extrs8,alu,"reg_a,reg_b,imm8","sign-extract bitfield, imm8 packs pos+width",envydis/falcon.c:tabm
+0xc7,199,extr8,alu,"reg_a,reg_b,imm8","unsigned extract bitfield",envydis/falcon.c:tabm
+0xc8,200,xbit8,alu,"reg_a,reg_b,imm8","extract single bit reg_b[imm8]",envydis/falcon.c:tabm
+0xcb,203,ins8,alu,"reg_a,reg_b,imm8","insert bitfield (pos+width in imm8)",envydis/falcon.c:tabm
+0xcc,204,div8,alu,"reg_a,reg_b,imm8","unsigned divide by imm8",envydis/falcon.c:tabm
+0xcd,205,mod8,alu,"reg_a,reg_b,imm8","unsigned modulo by imm8",envydis/falcon.c:tabm
+0xe3,227,extrs16,alu,"reg_a,reg_b,imm16","sign-extract bitfield with imm16 pos+width",envydis/falcon.c:tabm
+0xe7,231,extr16,alu,"reg_a,reg_b,imm16","unsigned extract bitfield, imm16",envydis/falcon.c:tabm
+0xeb,235,ins16,alu,"reg_a,reg_b,imm16","insert bitfield, imm16",envydis/falcon.c:tabm
+0xec,236,div16,alu,"reg_a,reg_b,imm16","unsigned divide by imm16",envydis/falcon.c:tabm
+0xed,237,mod16,alu,"reg_a,reg_b,imm16","unsigned modulo by imm16",envydis/falcon.c:tabm
