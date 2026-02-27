@@ -83,3 +83,23 @@ hex,decimal,mnemonic,category,operands,description,source
 0xeb,235,ins16,alu,"reg_a,reg_b,imm16","insert bitfield, imm16",envydis/falcon.c:tabm
 0xec,236,div16,alu,"reg_a,reg_b,imm16","unsigned divide by imm16",envydis/falcon.c:tabm
 0xed,237,mod16,alu,"reg_a,reg_b,imm16","unsigned modulo by imm16",envydis/falcon.c:tabm
+0xf0,240,subop_imm8_arith,alu,"reg,imm8","sub-op-encoded mulu/muls/sext/sethi/and/or/xor/bset/bclr/btgl/xbit reg,imm8 (byte1 low nibble = subop)",envydis/falcon.c:line526
+0xf1,241,subop_imm16_arith,alu,"reg,imm16","same family with imm16 operand",envydis/falcon.c:line526
+0xf3,243,call_fimm16,flow,"imm16","F_FUC5P 3-byte call FIMM16 absolute",envydis/falcon.c:line583
+0xf5,245,bra_imm16,flow,"imm16","unconditional bra (3-byte pc-rel imm16 form, T(ol0)+1)",envydis/falcon.c:line586
+0xfb,251,mpop_family,memory,"reg[,imm]","F_FUC5P multi-register pop family (subops 0-5: mpop/mpopret/mpopadd/mpopaddret)",envydis/falcon.c:line632
+0x20,32,st_reg_reg_b8,memory,"[reg_b],reg_a","F_FUC5P 2-byte b8 store [reg]",envydis/falcon.c:line380
+0x60,96,st_reg_reg_b16,memory,"[reg_b],reg_a","F_FUC5P 2-byte b16 store [reg]",envydis/falcon.c:line380
+0xa0,160,st_reg_reg_b32,memory,"[reg_b],reg_a","F_FUC5P 2-byte b32 store [reg]",envydis/falcon.c:line380
+0x34,52,ld_sp_imm_b8,memory,"reg,[sp+imm8]","b8 load from [sp+imm8]",envydis/falcon.c:line406
+0x74,116,ld_sp_imm_b16,memory,"reg,[sp+imm8]","b16 load from [sp+imm8<<1]",envydis/falcon.c:line406
+0xb4,180,ld_sp_imm_b32,memory,"reg,[sp+imm8]","b32 load from [sp+imm8<<2]",envydis/falcon.c:line406
+0x36,54,imm_form_arith_b8,alu,"reg,imm8","b8 sub-op-encoded add/adc/sub/sbb/shl/shr/sar reg,imm8 (byte1 low nibble = subop)",envydis/falcon.c:line411
+0x76,118,imm_form_arith_b16,alu,"reg,imm8","b16 same family",envydis/falcon.c:line411
+0xb6,182,imm_form_arith_b32,alu,"reg,imm8","b32 same family",envydis/falcon.c:line411
+0x3a,58,ld_sp_reg_b8,memory,"reg,[sp+reg]","b8 load from [sp+reg]",envydis/falcon.c:line442
+0x7a,122,ld_sp_reg_b16,memory,"reg,[sp+reg]","b16 load from [sp+reg<<1]",envydis/falcon.c:line442
+0xba,186,ld_sp_reg_b32,memory,"reg,[sp+reg]","b32 load from [sp+reg<<2]",envydis/falcon.c:line442
+0x3f,63,ld_reg_b8_fuc5,memory,"reg,[reg]","F_FUC5P 2-byte b8 load [reg]",envydis/falcon.c:line482
+0x7f,127,ld_reg_b16_fuc5,memory,"reg,[reg]","F_FUC5P 2-byte b16 load [reg]",envydis/falcon.c:line482
+0xbf,191,ld_reg_b32_fuc5,memory,"reg,[reg]","F_FUC5P 2-byte b32 load [reg]",envydis/falcon.c:line482

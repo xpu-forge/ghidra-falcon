@@ -735,3 +735,220 @@ szSuf: "b32" is sz=2  { }
     flags = flags ^ (1 << reg_b);
 }
 
+# ============================================================================
+# M2c — additional encoding completeness from envytools falcon.c.
+#
+# Adds: tabm 0xf0/0xf1 sub-opcode-encoded reg+imm family (mulu/muls/sext/
+# sethi/and/or/xor/bset/bclr/btgl imm8 and imm16 forms), tabm 0xff 3-reg
+# mulu/muls/sext extension, and tabm 0xfe ptlb/vtlb/xbit-flags rows.
+#
+# Source rows in envytools envydis/falcon.c (master):
+#   tabm 0x000000f0 group (T(ol0), REG1, T(i))       — falcon.c:526-538
+#   tabm 0x00xx00ff 3-reg mulu/muls/sext/iord rows   — falcon.c:661-673
+#   tabm 0x00xx00fe ptlb/vtlb/xbit-flags             — falcon.c:655-658
+#
+# Token-decoding rule: for the T(ol0)/T(i) family the envytools mask of
+# 0xffe on byte0 means bit 0 of byte0 selects imm width (0=imm8, 1=imm16).
+# In our SLEIGH token model we just enumerate op8=0xf0 (imm8) and op8=0xf1
+# (imm16) separately, which is the same thing.
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# byte0=0xf0 (imm8) / 0xf1 (imm16), byte1 low nibble = subop, byte1 high = REG1.
+# Sub-ops in byte1 low nibble (envydis tabm rows at 0x{0..c}f0):
+#   0x0 mulu   0x1 muls   0x2 sext   0x3 sethi
+#   0x4 and    0x5 or     0x6 xor    0x9 bset
+#   0xa bclr   0xb btgl   0xc xbit (FLAGS, fl)
+# The destination is REG1 (byte1 high nibble) and source is the same reg
+# (reg-in, reg-out) — envydis lists T(i) which is an immediate operand.
+# ----------------------------------------------------------------------------
+
+:mulu reg_b, imm8   is op8=0xf0 ; reg_b & b1_lo=0x0 ; imm8 {
+    reg_b = FalconMulu(reg_b, imm8:4);
+}
+:mulu reg_b, imm16  is op8=0xf1 ; reg_b & b1_lo=0x0 ; imm16 {
+    reg_b = FalconMulu(reg_b, imm16:4);
+}
+
+:muls reg_b, simm8  is op8=0xf0 ; reg_b & b1_lo=0x1 ; simm8 {
+    local s:4 = sext(simm8:1);
+    reg_b = FalconMuls(reg_b, s);
+}
+:muls reg_b, simm16 is op8=0xf1 ; reg_b & b1_lo=0x1 ; simm16 {
+    local s:4 = sext(simm16:2);
+    reg_b = FalconMuls(reg_b, s);
+}
+
+:sext reg_b, imm8   is op8=0xf0 ; reg_b & b1_lo=0x2 ; imm8 {
+    reg_b = FalconSext(reg_b, imm8:4);
+}
+:sext reg_b, imm16  is op8=0xf1 ; reg_b & b1_lo=0x2 ; imm16 {
+    reg_b = FalconSext(reg_b, imm16:4);
+}
+
+# sethi reg, imm — set high half of reg to imm.  IMM*H = imm shifted left
+# 16 bits per envytools' imm8hoff/imm16hoff (shift = 16).
+:sethi reg_b, imm8  is op8=0xf0 ; reg_b & b1_lo=0x3 ; imm8 {
+    reg_b = (reg_b & 0xffff) | (imm8 << 16);
+}
+:sethi reg_b, imm16 is op8=0xf1 ; reg_b & b1_lo=0x3 ; imm16 {
+    reg_b = (reg_b & 0xffff) | (imm16 << 16);
+}
+
+:and reg_b, imm8    is op8=0xf0 ; reg_b & b1_lo=0x4 ; imm8 {
+    reg_b = reg_b & imm8;
+}
+:and reg_b, imm16   is op8=0xf1 ; reg_b & b1_lo=0x4 ; imm16 {
+    reg_b = reg_b & imm16;
+}
+
+:or  reg_b, imm8    is op8=0xf0 ; reg_b & b1_lo=0x5 ; imm8 {
+    reg_b = reg_b | imm8;
+}
+:or  reg_b, imm16   is op8=0xf1 ; reg_b & b1_lo=0x5 ; imm16 {
+    reg_b = reg_b | imm16;
+}
+
+:xor reg_b, imm8    is op8=0xf0 ; reg_b & b1_lo=0x6 ; imm8 {
+    reg_b = reg_b ^ imm8;
+}
+:xor reg_b, imm16   is op8=0xf1 ; reg_b & b1_lo=0x6 ; imm16 {
+    reg_b = reg_b ^ imm16;
+}
+
+# bset/bclr/btgl reg, imm — envydis 0x{9,a,b}f0 (imm8 only at mask 0xfff).
+:bset reg_b, imm8   is op8=0xf0 ; reg_b & b1_lo=0x9 ; imm8 {
+    reg_b = reg_b | (1 << imm8);
+}
+:bclr reg_b, imm8   is op8=0xf0 ; reg_b & b1_lo=0xa ; imm8 {
+    reg_b = reg_b & ~(1 << imm8);
+}
+:btgl reg_b, imm8   is op8=0xf0 ; reg_b & b1_lo=0xb ; imm8 {
+    reg_b = reg_b ^ (1 << imm8);
+}
+
+# xbit reg, FLAGS, imm — extract one flag bit indexed by imm.
+:xbit reg_b, "flags", imm8  is op8=0xf0 ; reg_b & b1_lo=0xc ; imm8 {
+    reg_b = (flags >> imm8) & 1;
+}
+
+# ----------------------------------------------------------------------------
+# tabm 0xff three-register completion (envydis falcon.c:661-673).
+# Subops in byte2 low nibble we did NOT cover in M2:
+#   0x0 mulu   0x1 muls   0x2 sext
+#   0xe iords  0xf iord
+# ----------------------------------------------------------------------------
+
+:mulu reg_c, reg_b, reg_a  is op8=0xff ; reg_b & reg_a ; reg_c & subop_lo=0x0 {
+    reg_c = FalconMulu(reg_b, reg_a);
+}
+:muls reg_c, reg_b, reg_a  is op8=0xff ; reg_b & reg_a ; reg_c & subop_lo=0x1 {
+    reg_c = FalconMuls(reg_b, reg_a);
+}
+:sext reg_c, reg_b, reg_a  is op8=0xff ; reg_b & reg_a ; reg_c & subop_lo=0x2 {
+    reg_c = FalconSext(reg_b, reg_a);
+}
+
+# ----------------------------------------------------------------------------
+# tabm 0xfe sub-opcodes we did NOT cover in M1 (envydis falcon.c:655-658).
+# byte0=0xfe, byte2 subop_lo selects:
+#   0x2 ptlb  reg, reg  — physical TLB probe (fuc3+)
+#   0x3 vtlb  reg, reg  — virtual TLB probe (fuc3+)
+#   0xc xbit  reg, FLAGS, reg  — extract flag-bit indexed by reg
+# ----------------------------------------------------------------------------
+
+:ptlb reg_a, reg_b  is op8=0xfe ; reg_a & reg_b ; subop_lo=0x2 & subop_hi=0x0 {
+    reg_a = FalconPtlb(reg_b);
+}
+:vtlb reg_a, reg_b  is op8=0xfe ; reg_a & reg_b ; subop_lo=0x3 & subop_hi=0x0 {
+    reg_a = FalconVtlb(reg_b);
+}
+:xbit reg_a, "flags", reg_b  is op8=0xfe ; reg_a & reg_b ; subop_lo=0xc & subop_hi=0x0 {
+    reg_a = (flags >> reg_b) & 1;
+}
+
+# ----------------------------------------------------------------------------
+# Sized arithmetic with imm (envydis tabsi 0x...0036 group — falcon.c:411-419).
+# byte0 = (sz<<6) | 0x36 (imm8) or 0x37 (imm16).
+# byte1 = (subop_in_low_nibble<<0) | (reg<<4):
+#   subop  0x0 add   0x1 adc   0x2 sub   0x3 sbb
+#   0x4 shl   0x5 shr   0x7 sar   0xc shlc   0xd shrc
+# Reg is destination AND source ("rD op= imm").
+# ----------------------------------------------------------------------------
+
+:add^szSuf reg_b, imm8   is op8=0x36 & szSuf ; reg_b & b1_lo=0x0 ; imm8 {
+    reg_b = reg_b + imm8;
+}
+:add^szSuf reg_b, imm8   is op8=0x76 & szSuf ; reg_b & b1_lo=0x0 ; imm8 {
+    reg_b = reg_b + imm8;
+}
+:add^szSuf reg_b, imm8   is op8=0xb6 & szSuf ; reg_b & b1_lo=0x0 ; imm8 {
+    reg_b = reg_b + imm8;
+}
+
+:adc^szSuf reg_b, imm8   is op8=0x36 & szSuf ; reg_b & b1_lo=0x1 ; imm8 {
+    local c:4 = zext(Cf);
+    reg_b = reg_b + imm8 + c;
+}
+:adc^szSuf reg_b, imm8   is op8=0x76 & szSuf ; reg_b & b1_lo=0x1 ; imm8 {
+    local c:4 = zext(Cf);
+    reg_b = reg_b + imm8 + c;
+}
+:adc^szSuf reg_b, imm8   is op8=0xb6 & szSuf ; reg_b & b1_lo=0x1 ; imm8 {
+    local c:4 = zext(Cf);
+    reg_b = reg_b + imm8 + c;
+}
+
+:sub^szSuf reg_b, imm8   is op8=0x36 & szSuf ; reg_b & b1_lo=0x2 ; imm8 {
+    reg_b = reg_b - imm8;
+}
+:sub^szSuf reg_b, imm8   is op8=0x76 & szSuf ; reg_b & b1_lo=0x2 ; imm8 {
+    reg_b = reg_b - imm8;
+}
+:sub^szSuf reg_b, imm8   is op8=0xb6 & szSuf ; reg_b & b1_lo=0x2 ; imm8 {
+    reg_b = reg_b - imm8;
+}
+
+:sbb^szSuf reg_b, imm8   is op8=0x36 & szSuf ; reg_b & b1_lo=0x3 ; imm8 {
+    local c:4 = zext(Cf);
+    reg_b = reg_b - imm8 - c;
+}
+:sbb^szSuf reg_b, imm8   is op8=0x76 & szSuf ; reg_b & b1_lo=0x3 ; imm8 {
+    local c:4 = zext(Cf);
+    reg_b = reg_b - imm8 - c;
+}
+:sbb^szSuf reg_b, imm8   is op8=0xb6 & szSuf ; reg_b & b1_lo=0x3 ; imm8 {
+    local c:4 = zext(Cf);
+    reg_b = reg_b - imm8 - c;
+}
+
+:shl^szSuf reg_b, imm8   is op8=0x36 & szSuf ; reg_b & b1_lo=0x4 ; imm8 {
+    reg_b = reg_b << imm8;
+}
+:shl^szSuf reg_b, imm8   is op8=0x76 & szSuf ; reg_b & b1_lo=0x4 ; imm8 {
+    reg_b = reg_b << imm8;
+}
+:shl^szSuf reg_b, imm8   is op8=0xb6 & szSuf ; reg_b & b1_lo=0x4 ; imm8 {
+    reg_b = reg_b << imm8;
+}
+
+:shr^szSuf reg_b, imm8   is op8=0x36 & szSuf ; reg_b & b1_lo=0x5 ; imm8 {
+    reg_b = reg_b >> imm8;
+}
+:shr^szSuf reg_b, imm8   is op8=0x76 & szSuf ; reg_b & b1_lo=0x5 ; imm8 {
+    reg_b = reg_b >> imm8;
+}
+:shr^szSuf reg_b, imm8   is op8=0xb6 & szSuf ; reg_b & b1_lo=0x5 ; imm8 {
+    reg_b = reg_b >> imm8;
+}
+
+:sar^szSuf reg_b, imm8   is op8=0x36 & szSuf ; reg_b & b1_lo=0x7 ; imm8 {
+    reg_b = reg_b s>> imm8;
+}
+:sar^szSuf reg_b, imm8   is op8=0x76 & szSuf ; reg_b & b1_lo=0x7 ; imm8 {
+    reg_b = reg_b s>> imm8;
+}
+:sar^szSuf reg_b, imm8   is op8=0xb6 & szSuf ; reg_b & b1_lo=0x7 ; imm8 {
+    reg_b = reg_b s>> imm8;
+}
+

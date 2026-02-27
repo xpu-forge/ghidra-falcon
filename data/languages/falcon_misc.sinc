@@ -73,3 +73,73 @@
 :hswap^szSuf reg_a, reg_b  is op8=0xb9 & szSuf ; reg_a & reg_b ; subop_lo=0x3 & subop_hi=0x0 {
     reg_a = FalconHswap(reg_b);
 }
+
+# ============================================================================
+# M2c — additional misc encodings from envytools envydis/falcon.c.
+#
+# Adds:
+#   - tabm 0xf9 subop 0x2: mpush reg (F_FUC5P)             — falcon.c:613
+#   - tabm 0xfb mpop/mpopret/mpopadd family (F_FUC5P)      — falcon.c:632-637
+#   - tabm 0xf2 subop 0x08: setp FLAGS, reg                 — falcon.c:541
+# ============================================================================
+
+# mpush reg — multi-register push, F_FUC5P.  Models a single-register push
+# at the SLEIGH level (envydis renders all 16 forms as one mnemonic).  The
+# real semantic is "push REG1 and all GPRs below it" but we surface the
+# simple single-reg form so the decompiler still sees a stack store.
+:mpush reg_b   is op8=0xf9 ; reg_b & b1_lo=0x2 {
+    sp = sp - 4;
+    *[ram]:4 sp = reg_b;
+}
+
+# mpop reg — multi-register pop (envydis falcon.c:632, F_FUC5P).
+:mpop reg_b    is op8=0xfb ; reg_b & b1_lo=0x0 {
+    reg_b = *[ram]:4 sp;
+    sp = sp + 4;
+}
+# mpopret reg — pop multi + return (ENDMARK, F_FUC5P).
+:mpopret reg_b is op8=0xfb ; reg_b & b1_lo=0x1 {
+    reg_b = *[ram]:4 sp;
+    sp = sp + 4;
+    local target:4 = *[ram]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+# mpopadd reg, imm16 — pop multi, then add imm16 to sp (F_FUC5P).
+:mpopadd reg_b, simm16  is op8=0xfb ; reg_b & b1_lo=0x2 ; simm16 {
+    reg_b = *[ram]:4 sp;
+    sp = sp + 4;
+    sp = sp + sext(simm16:2);
+}
+# mpopaddret reg, imm16 (F_FUC5P).
+:mpopaddret reg_b, simm16  is op8=0xfb ; reg_b & b1_lo=0x3 ; simm16 {
+    reg_b = *[ram]:4 sp;
+    sp = sp + 4;
+    sp = sp + sext(simm16:2);
+    local target:4 = *[ram]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+# mpopadd reg, imm8 (F_FUC5P).
+:mpopadd reg_b, simm8   is op8=0xfb ; reg_b & b1_lo=0x4 ; simm8 {
+    reg_b = *[ram]:4 sp;
+    sp = sp + 4;
+    sp = sp + sext(simm8:1);
+}
+# mpopaddret reg, imm8 (F_FUC5P).
+:mpopaddret reg_b, simm8  is op8=0xfb ; reg_b & b1_lo=0x5 ; simm8 {
+    reg_b = *[ram]:4 sp;
+    sp = sp + 4;
+    sp = sp + sext(simm8:1);
+    local target:4 = *[ram]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+# setp FLAGS, reg — set predicate (envydis 0x000008f2 mask 0x00000fff,
+# falcon.c:541).  byte0=0xf2, byte1 low nibble = 0x8 (subop), byte1 high
+# nibble = reg.  Stores reg's bit-test into the predicate flag indexed by
+# the source operand layout (we surface it as a pcodeop).
+:setp "flags", reg_b   is op8=0xf2 ; reg_b & b1_lo=0x8 {
+    FalconSetPred(reg_b, 0:4);
+}

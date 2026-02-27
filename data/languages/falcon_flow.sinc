@@ -134,3 +134,75 @@ Abs24Target: imm24  is imm24 { export *:4 imm24; }
 :trap 3  is op8=0xf8 ; b1_lo=0xb & b1_hi=0x0 {
     FalconTrap(3:1);
 }
+
+# ============================================================================
+# M2c — additional 0xf4 sub-opcode rows from envytools falcon.c.
+#
+# The byte0=0xf4 table is sub-op-encoded in byte1 low nibble.  Subops
+# already covered in M1 (predicated bra T(p), call PCREL16) are skipped.
+# Sources:  envydis envydis/falcon.c:586-594.
+#
+#   subop  0x0  bra PRED, target  (covered in M1)
+#   subop  0x1  call PCREL16       (covered in M1)
+#   subop  0x2  bra ABS-target ENDMARK   — *added here*
+#   subop  0x8  sleep FLAG          — *added here*
+#   subop 0x10  add sp, imm         — *added here*
+#   subop 0x11  bset FLAGS, imm     — *added here*
+#   subop 0x12  bclr FLAGS, imm     — *added here*
+#   subop 0x13  btgl FLAGS, imm     — *added here*
+#
+# In envytools T(ol0) terms the imm operand can be imm8 (byte0=0xf4) or
+# imm16 (byte0=0xf5).  We enumerate both byte0 values.
+# ============================================================================
+
+# bra absolute target (envydis 0x000020f4 mask 0x00003ffe) is already
+# covered by the M1 unpredicated bra at line 34 above (op8=0xf4,
+# b1_lo=0x0, b1_hi=0x2).  The imm16 width variant (op8=0xf5) was
+# previously missing — add it now.
+:bra Rel16Target  is op8=0xf5 ; b1_lo=0x0 & b1_hi=0x2 ; Rel16Target {
+    goto Rel16Target;
+}
+
+# sleep flag - envydis 0x000028f4 mask 0x00003fff.  byte1=0x28 → b1_lo=0x8,
+# b1_hi=0x2.  The flag index lives in imm8.  Sleep is a halt-until-IRQ
+# delegated to a pcodeop because the actual gating logic involves the
+# engine wake-up MMIO.
+:sleep imm8  is op8=0xf4 ; b1_lo=0x8 & b1_hi=0x2 ; imm8 {
+    FalconSleep(imm8:1);
+}
+
+# add sp, imm - envydis 0x000030f4 mask 0x00003ffe.  byte1=0x30 → b1_lo=0x0,
+# b1_hi=0x3.  imm8 form (op8=0xf4) or imm16 form (op8=0xf5).
+:add "sp", simm8   is op8=0xf4 ; b1_lo=0x0 & b1_hi=0x3 ; simm8 {
+    sp = sp + sext(simm8:1);
+}
+:add "sp", simm16  is op8=0xf5 ; b1_lo=0x0 & b1_hi=0x3 ; simm16 {
+    sp = sp + sext(simm16:2);
+}
+
+# bset/bclr/btgl FLAGS, imm — envydis 0x{31,32,33}f4 mask 0x00003fff.
+# byte1 = 0x31/0x32/0x33 → b1_lo=0x1/0x2/0x3, b1_hi=0x3.  imm8-only at this
+# encoding row (mask 0xfff fixes byte0=0xf4).
+:bset "flags", imm8  is op8=0xf4 ; b1_lo=0x1 & b1_hi=0x3 ; imm8 {
+    flags = flags | (1 << imm8);
+}
+:bclr "flags", imm8  is op8=0xf4 ; b1_lo=0x2 & b1_hi=0x3 ; imm8 {
+    flags = flags & ~(1 << imm8);
+}
+:btgl "flags", imm8  is op8=0xf4 ; b1_lo=0x3 & b1_hi=0x3 ; imm8 {
+    flags = flags ^ (1 << imm8);
+}
+
+# ----------------------------------------------------------------------------
+# call FIMM16 — F_FUC5P-only (envydis envydis/falcon.c:583).
+# byte0 = 0xf3, byte1+byte2 = 16-bit FIMM (pc-relative? actually FCTARG =
+# atomctarg, &fimm16off → fimm16off has shift=0, so absolute 16-bit).
+# We treat it as a pc-relative call for now; M3 firmware ground-truth will
+# clarify.  We model it as absolute-low-16 since real firmware loads with
+# the boot vector aligning low half to start-of-IMEM.
+# ----------------------------------------------------------------------------
+:call imm16   is op8=0xf3 ; imm16 {
+    sp = sp - 4;
+    *[ram]:4 sp = inst_next;
+    call [imm16:4];
+}
