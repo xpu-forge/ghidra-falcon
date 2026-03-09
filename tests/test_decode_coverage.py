@@ -108,3 +108,75 @@ class TestSyntheticBlobCoverage:
             f"Expected >=9 known bytes, got {known}. "
             f"Unknown byte values: {[hex(b) for b in sorted(unknown)]}"
         )
+
+
+# ---- Repo structure / variant gating ----------------------------------
+
+class TestRepoStructure:
+    """Sanity checks the repository layout stays intact."""
+
+    LANG_DIR = PROJECT_DIR / "data" / "languages"
+
+    def test_both_variants_have_slaspec(self):
+        for v in ["falcon_fuc4.slaspec", "falcon_fuc5.slaspec"]:
+            assert (self.LANG_DIR / v).exists(), f"Missing {v}"
+
+    def test_topic_sinc_files_present(self):
+        for s in ["falcon_base.sinc", "falcon_alu.sinc",
+                  "falcon_memory.sinc", "falcon_flow.sinc",
+                  "falcon_io.sinc", "falcon_crypt.sinc",
+                  "falcon_misc.sinc"]:
+            assert (self.LANG_DIR / s).exists(), f"Missing {s}"
+
+    def test_ldefs_has_fuc4_and_fuc5(self):
+        ldefs = (self.LANG_DIR / "falcon.ldefs").read_text()
+        assert 'variant="fuc4"' in ldefs, "ldefs missing fuc4"
+        assert 'variant="fuc5"' in ldefs, "ldefs missing fuc5"
+
+    def test_no_placeholder_loader(self):
+        """Placeholder FalconLoader removed in commit 037abc2 (RawBinaryLoader
+        deprecated in Ghidra 12.0.4). Make sure it doesn't drift back in."""
+        loader = PROJECT_DIR / "src" / "main" / "java" / "falcon" / "FalconLoader.java"
+        assert not loader.exists(), (
+            "FalconLoader.java reintroduced; placeholder loaders import the "
+            "removed RawBinaryLoader and break gradle buildExtension. If a "
+            "real loader is needed, extend AbstractLibrarySupportLoader."
+        )
+
+
+# ---- CSV schema hygiene ----------------------------------------------
+
+class TestOpcodeCsvSchema:
+    """Source-of-truth catalog discipline."""
+
+    CSV = PROJECT_DIR / "docs" / "opcodes.csv"
+
+    def test_no_empty_mnemonic(self):
+        import csv
+        with open(self.CSV, newline='') as f:
+            for i, r in enumerate(csv.DictReader(f), start=2):
+                assert r.get("mnemonic"), f"Row {i}: empty mnemonic"
+
+    def test_every_row_has_source(self):
+        import csv
+        with open(self.CSV, newline='') as f:
+            rows = list(csv.DictReader(f))
+        unsourced = [r for r in rows if not r.get("source", "").strip()]
+        assert not unsourced, (
+            f"{len(unsourced)} rows missing source citation; first: "
+            f"{[r.get('mnemonic') for r in unsourced[:5]]}"
+        )
+
+    def test_source_cites_envytools_for_alu(self):
+        """All M1+M2 ALU rows should cite envytools/falcon.c specifically."""
+        import csv
+        with open(self.CSV, newline='') as f:
+            rows = [r for r in csv.DictReader(f) if r.get("category") == "alu"]
+        assert rows, "No ALU rows in opcodes.csv?"
+        envydis_cites = sum(1 for r in rows if "envydis" in r.get("source", "")
+                            or "envytools" in r.get("source", "")
+                            or "falcon.c" in r.get("source", ""))
+        # Almost all ALU rows should cite envydis/falcon.c
+        assert envydis_cites >= len(rows) * 0.8, (
+            f"Only {envydis_cites}/{len(rows)} ALU rows cite envydis/falcon.c"
+        )
