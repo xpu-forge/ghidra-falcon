@@ -103,8 +103,9 @@ def _m1_sized_arith_bytes() -> bytes:
     """M1 sized-arith family. Per envydis (the truth oracle):
         0x10/0x50/0x90 → addb8/16/32  (matches our catalog)
         0x12/0x52/0x92 → subb8/16/32  (matches our catalog)
-        0x18/0x58/0x98 → ld b8/16/32  (our catalog claims andb* — see
-                                       test_csv_diverges_from_envydis_on_18)
+        0x18/0x58/0x98 → ld b8/16/32  (matches our catalog after
+                                       reconciliation — see
+                                       test_csv_matches_envydis_on_18)
     """
     return bytes([
         0x10, 0x10, 0x05,
@@ -226,25 +227,19 @@ class TestCsvVsEnvydis:
             f"expected '{expected_family}' substring. Listing:\n{listing}"
         )
 
-    @pytest.mark.xfail(reason=(
-        "Validation finding: opcodes.csv claims 0x18/0x58/0x98 are "
-        "andb8/16/32 per envydis/falcon.c:tabsi citation, but envydis "
-        "itself disassembles these bytes as 'ld b8/16/32 D[reg+imm]'. "
-        "Either our envydis-source-row citation is wrong (likely — "
-        "the and-family lives at different opcode bytes) or there's "
-        "an addressing-mode bit we're missing. M3 work should reconcile."
-    ))
-    def test_csv_diverges_from_envydis_on_18(self, envydis_binary,
-                                              csv_by_hex, tmp_path):
-        """Known divergence: 0x18 is 'ld' per envydis, not 'andb8'.
-        Test is xfail so the divergence is recorded but doesn't block CI."""
+    def test_csv_matches_envydis_on_18(self, envydis_binary,
+                                        csv_by_hex, tmp_path):
+        """Reconciled: opcodes.csv now records 0x18/0x58/0x98 as
+        ldb8/16/32, matching envydis's `ld b8/16/32 $r D[$r+imm]`
+        disassembly. The earlier andb8 catalog citation was wrong;
+        the SLEIGH constructor in falcon_memory.sinc already decodes
+        these as `ld`. This test guards against regression."""
         if 0x18 not in csv_by_hex:
             pytest.skip("0x18 not in opcodes.csv")
         csv_mnem = csv_by_hex[0x18]
         blob = bytes([0x18, 0x10, 0x0F, 0, 0, 0, 0, 0])
         listing = _run_envydis(envydis_binary, "fuc5", blob, tmp_path)
         mnemonics = _extract_mnemonics(listing)
-        # Will fail because CSV says 'andb8' but envydis says 'ld'
         assert csv_mnem.split('b')[0] in mnemonics, (
             f"CSV mnemonic '{csv_mnem}' disagrees with envydis: "
             f"{mnemonics}. Listing:\n{listing}"
