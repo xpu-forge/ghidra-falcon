@@ -214,3 +214,219 @@ Abs24Target: imm24  is imm24 { export *:4 imm24; }
     *[ram]:4 sp = inst_next;
     call [imm16:4];
 }
+
+# ----------------------------------------------------------------------------
+# Conditional branch conditions.  Subopcode table verbatim from
+# envytools docs/hw/falcon/branch.rst "Conditional branch: bra":
+#   00+X $pX · 08 c/b · 09 o · 0a s · 0b z/e · 0c a · 0d na/be · 0e always
+#   10+X !$pX · 18 nc/ae · 19 no · 1a ns · 1b nz/ne · 1c g · 1d le · 1e l · 1f ge
+# Signed forms use the documented expressions, e.g. g = !(o^s) && !z.
+# Target is $pc-relative, measured from the start of the instruction.
+# ----------------------------------------------------------------------------
+BraCond: "p0" is b1_hi=0x0 & b1_lo=0x0 { export p0; }
+BraCond: "p1" is b1_hi=0x0 & b1_lo=0x1 { export p1; }
+BraCond: "p2" is b1_hi=0x0 & b1_lo=0x2 { export p2; }
+BraCond: "p3" is b1_hi=0x0 & b1_lo=0x3 { export p3; }
+BraCond: "p4" is b1_hi=0x0 & b1_lo=0x4 { export p4; }
+BraCond: "p5" is b1_hi=0x0 & b1_lo=0x5 { export p5; }
+BraCond: "p6" is b1_hi=0x0 & b1_lo=0x6 { export p6; }
+BraCond: "p7" is b1_hi=0x0 & b1_lo=0x7 { export p7; }
+BraCond: "b" is b1_hi=0x0 & b1_lo=0x8 { export Cf; }
+BraCond: "o" is b1_hi=0x0 & b1_lo=0x9 { export Of; }
+BraCond: "s" is b1_hi=0x0 & b1_lo=0xa { export Sf; }
+BraCond: "e" is b1_hi=0x0 & b1_lo=0xb { export Zf; }
+BraCond: "a" is b1_hi=0x0 & b1_lo=0xc { local t:1 = (Cf == 0) && (Zf == 0); export t; }
+BraCond: "be" is b1_hi=0x0 & b1_lo=0xd { local t:1 = Cf || Zf; export t; }
+BraCond: "np0" is b1_hi=0x1 & b1_lo=0x0 { local t:1 = p0 == 0; export t; }
+BraCond: "np1" is b1_hi=0x1 & b1_lo=0x1 { local t:1 = p1 == 0; export t; }
+BraCond: "np2" is b1_hi=0x1 & b1_lo=0x2 { local t:1 = p2 == 0; export t; }
+BraCond: "np3" is b1_hi=0x1 & b1_lo=0x3 { local t:1 = p3 == 0; export t; }
+BraCond: "np4" is b1_hi=0x1 & b1_lo=0x4 { local t:1 = p4 == 0; export t; }
+BraCond: "np5" is b1_hi=0x1 & b1_lo=0x5 { local t:1 = p5 == 0; export t; }
+BraCond: "np6" is b1_hi=0x1 & b1_lo=0x6 { local t:1 = p6 == 0; export t; }
+BraCond: "np7" is b1_hi=0x1 & b1_lo=0x7 { local t:1 = p7 == 0; export t; }
+BraCond: "nb" is b1_hi=0x1 & b1_lo=0x8 { local t:1 = Cf == 0; export t; }
+BraCond: "no" is b1_hi=0x1 & b1_lo=0x9 { local t:1 = Of == 0; export t; }
+BraCond: "ns" is b1_hi=0x1 & b1_lo=0xa { local t:1 = Sf == 0; export t; }
+BraCond: "ne" is b1_hi=0x1 & b1_lo=0xb { local t:1 = Zf == 0; export t; }
+BraCond: "g" is b1_hi=0x1 & b1_lo=0xc { local t:1 = ((Of ^ Sf) == 0) && (Zf == 0); export t; }
+BraCond: "le" is b1_hi=0x1 & b1_lo=0xd { local t:1 = (Of ^ Sf) || Zf; export t; }
+BraCond: "l" is b1_hi=0x1 & b1_lo=0xe { local t:1 = Of ^ Sf; export t; }
+BraCond: "ge" is b1_hi=0x1 & b1_lo=0xf { local t:1 = (Of ^ Sf) == 0; export t; }
+
+# bra <cond>, target   -- I8 form (0xf4) and I16 form (0xf5)
+:bra BraCond, Rel8Target   is op8=0xf4 ; BraCond ; Rel8Target {
+    if (BraCond) goto Rel8Target;
+}
+:bra BraCond, Rel16Target  is op8=0xf5 ; BraCond ; Rel16Target {
+    if (BraCond) goto Rel16Target;
+}
+
+# subop 0x0e = unconditional, but still $pc-relative (distinct from the
+# absolute 0x20 form above).
+:bra Rel8Target   is op8=0xf4 ; b1_hi=0x0 & b1_lo=0xe ; Rel8Target { goto Rel8Target; }
+:bra Rel16Target  is op8=0xf5 ; b1_hi=0x0 & b1_lo=0xe ; Rel16Target { goto Rel16Target; }
+
+
+# ----------------------------------------------------------------------------
+# Bit-test branch: 0x33 / 0x73 / 0xb3  (sized).  421 sites in shipped GP102
+# FECS microcode -- the largest single decode gap, and the instruction that
+# halted the second bring-up.
+#
+# Encoding taken verbatim from envydis `falcon.c` rows 0x00000?33, byte1 high
+# nibble = register, low nibble = form:
+#     0x0 imm8 bit  / e  / rel8    (4B)      0x4 imm8 bit  / ne / rel8   (4B)
+#     0x9 imm8 bit  / e  / rel16   (5B)      0xd imm8 bit  / ne / rel16  (5B)
+#     0xa imm16 bit / e  / rel8    (5B)      0xe imm16 bit / ne / rel8   (5B)
+#     0xb imm16 bit / e  / rel16   (6B)      0xf imm16 bit / ne / rel16  (6B)
+# Targets are `fpcrel*off` in envydis terms -- PC-relative from instruction
+# start, verified at three base addresses.
+#
+# The predicate is UNDOCUMENTED (see FalconBitCond in falcon_base.sinc), so it
+# is represented rather than guessed.  Decode, operands and branch target are
+# exact; only the condition is opaque.
+# ----------------------------------------------------------------------------
+:bra^szSuf reg_b, imm8, "e", Rel8Target  is op8=0x33 & szSuf ; reg_b & b1_lo=0x0 ; imm8 ; Rel8Target {
+    local bit:4 = imm8;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v != 0;
+    if (c) goto Rel8Target;
+}
+:bra^szSuf reg_b, imm8, "ne", Rel8Target  is op8=0x33 & szSuf ; reg_b & b1_lo=0x4 ; imm8 ; Rel8Target {
+    local bit:4 = imm8;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v == 0;
+    if (c) goto Rel8Target;
+}
+:bra^szSuf reg_b, imm8, "e", Rel16Target  is op8=0x33 & szSuf ; reg_b & b1_lo=0x9 ; imm8 ; Rel16Target {
+    local bit:4 = imm8;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v != 0;
+    if (c) goto Rel16Target;
+}
+:bra^szSuf reg_b, imm8, "ne", Rel16Target  is op8=0x33 & szSuf ; reg_b & b1_lo=0xd ; imm8 ; Rel16Target {
+    local bit:4 = imm8;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v == 0;
+    if (c) goto Rel16Target;
+}
+:bra^szSuf reg_b, imm16, "e", Rel8Target  is op8=0x33 & szSuf ; reg_b & b1_lo=0xa ; imm16 ; Rel8Target {
+    local bit:4 = imm16;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v != 0;
+    if (c) goto Rel8Target;
+}
+:bra^szSuf reg_b, imm16, "ne", Rel8Target  is op8=0x33 & szSuf ; reg_b & b1_lo=0xe ; imm16 ; Rel8Target {
+    local bit:4 = imm16;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v == 0;
+    if (c) goto Rel8Target;
+}
+:bra^szSuf reg_b, imm16, "e", Rel16Target  is op8=0x33 & szSuf ; reg_b & b1_lo=0xb ; imm16 ; Rel16Target {
+    local bit:4 = imm16;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v != 0;
+    if (c) goto Rel16Target;
+}
+:bra^szSuf reg_b, imm16, "ne", Rel16Target  is op8=0x33 & szSuf ; reg_b & b1_lo=0xf ; imm16 ; Rel16Target {
+    local bit:4 = imm16;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v == 0;
+    if (c) goto Rel16Target;
+}
+:bra^szSuf reg_b, imm8, "e", Rel8Target  is op8=0x73 & szSuf ; reg_b & b1_lo=0x0 ; imm8 ; Rel8Target {
+    local bit:4 = imm8;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v != 0;
+    if (c) goto Rel8Target;
+}
+:bra^szSuf reg_b, imm8, "ne", Rel8Target  is op8=0x73 & szSuf ; reg_b & b1_lo=0x4 ; imm8 ; Rel8Target {
+    local bit:4 = imm8;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v == 0;
+    if (c) goto Rel8Target;
+}
+:bra^szSuf reg_b, imm8, "e", Rel16Target  is op8=0x73 & szSuf ; reg_b & b1_lo=0x9 ; imm8 ; Rel16Target {
+    local bit:4 = imm8;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v != 0;
+    if (c) goto Rel16Target;
+}
+:bra^szSuf reg_b, imm8, "ne", Rel16Target  is op8=0x73 & szSuf ; reg_b & b1_lo=0xd ; imm8 ; Rel16Target {
+    local bit:4 = imm8;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v == 0;
+    if (c) goto Rel16Target;
+}
+:bra^szSuf reg_b, imm16, "e", Rel8Target  is op8=0x73 & szSuf ; reg_b & b1_lo=0xa ; imm16 ; Rel8Target {
+    local bit:4 = imm16;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v != 0;
+    if (c) goto Rel8Target;
+}
+:bra^szSuf reg_b, imm16, "ne", Rel8Target  is op8=0x73 & szSuf ; reg_b & b1_lo=0xe ; imm16 ; Rel8Target {
+    local bit:4 = imm16;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v == 0;
+    if (c) goto Rel8Target;
+}
+:bra^szSuf reg_b, imm16, "e", Rel16Target  is op8=0x73 & szSuf ; reg_b & b1_lo=0xb ; imm16 ; Rel16Target {
+    local bit:4 = imm16;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v != 0;
+    if (c) goto Rel16Target;
+}
+:bra^szSuf reg_b, imm16, "ne", Rel16Target  is op8=0x73 & szSuf ; reg_b & b1_lo=0xf ; imm16 ; Rel16Target {
+    local bit:4 = imm16;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v == 0;
+    if (c) goto Rel16Target;
+}
+:bra^szSuf reg_b, imm8, "e", Rel8Target  is op8=0xb3 & szSuf ; reg_b & b1_lo=0x0 ; imm8 ; Rel8Target {
+    local bit:4 = imm8;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v != 0;
+    if (c) goto Rel8Target;
+}
+:bra^szSuf reg_b, imm8, "ne", Rel8Target  is op8=0xb3 & szSuf ; reg_b & b1_lo=0x4 ; imm8 ; Rel8Target {
+    local bit:4 = imm8;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v == 0;
+    if (c) goto Rel8Target;
+}
+:bra^szSuf reg_b, imm8, "e", Rel16Target  is op8=0xb3 & szSuf ; reg_b & b1_lo=0x9 ; imm8 ; Rel16Target {
+    local bit:4 = imm8;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v != 0;
+    if (c) goto Rel16Target;
+}
+:bra^szSuf reg_b, imm8, "ne", Rel16Target  is op8=0xb3 & szSuf ; reg_b & b1_lo=0xd ; imm8 ; Rel16Target {
+    local bit:4 = imm8;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v == 0;
+    if (c) goto Rel16Target;
+}
+:bra^szSuf reg_b, imm16, "e", Rel8Target  is op8=0xb3 & szSuf ; reg_b & b1_lo=0xa ; imm16 ; Rel8Target {
+    local bit:4 = imm16;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v != 0;
+    if (c) goto Rel8Target;
+}
+:bra^szSuf reg_b, imm16, "ne", Rel8Target  is op8=0xb3 & szSuf ; reg_b & b1_lo=0xe ; imm16 ; Rel8Target {
+    local bit:4 = imm16;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v == 0;
+    if (c) goto Rel8Target;
+}
+:bra^szSuf reg_b, imm16, "e", Rel16Target  is op8=0xb3 & szSuf ; reg_b & b1_lo=0xb ; imm16 ; Rel16Target {
+    local bit:4 = imm16;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v != 0;
+    if (c) goto Rel16Target;
+}
+:bra^szSuf reg_b, imm16, "ne", Rel16Target  is op8=0xb3 & szSuf ; reg_b & b1_lo=0xf ; imm16 ; Rel16Target {
+    local bit:4 = imm16;
+    local v:4 = FalconBitCond(reg_b, bit);
+    local c:1 = v == 0;
+    if (c) goto Rel16Target;
+}
