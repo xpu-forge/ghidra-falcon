@@ -22,3 +22,83 @@
     local addr:4 = reg_b + (imm8 << 2);
     FalconIoWrs(addr, reg_a);
 }
+
+# ----------------------------------------------------------------------------
+# fuc4-ONLY: the 3-byte register-register compares at 0x38/0x78/0xb8.
+# envydis marks these rows F_FUCOLD.  On fuc5 the same byte0 carries a
+# 5-byte add/adc/sub/sbb with the subopcode in byte4, so leaving these in a
+# shared file made the module emit e.g. `cmpu b32 r1,r2` (3 bytes) where the
+# hardware has `add b32 $r2 $r1 0x5604` (5 bytes) -- wrong mnemonic, wrong
+# length, and a desynchronised decoder from that point on.
+# ----------------------------------------------------------------------------
+:cmpu^szSuf reg_b, reg_a  is op8=0x38 & szSuf ; reg_b & reg_a ; subop_lo=0x4 & subop_hi=0x0 {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0);
+    Sf = (diff s< 0);
+    Cf = (reg_b < reg_a);
+    Of = scarry(reg_b, ~reg_a);
+}
+
+:cmpu^szSuf reg_b, reg_a  is op8=0x78 & szSuf ; reg_b & reg_a ; subop_lo=0x4 & subop_hi=0x0 {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0);
+    Sf = (diff s< 0);
+    Cf = (reg_b < reg_a);
+    Of = scarry(reg_b, ~reg_a);
+}
+
+:cmpu^szSuf reg_b, reg_a  is op8=0xb8 & szSuf ; reg_b & reg_a ; subop_lo=0x4 & subop_hi=0x0 {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0);
+    Sf = (diff s< 0);
+    Cf = (reg_b < reg_a);
+    Of = scarry(reg_b, ~reg_a);
+}
+
+:cmps^szSuf reg_b, reg_a  is op8=0x38 & szSuf ; reg_b & reg_a ; subop_lo=0x5 & subop_hi=0x0 {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0);
+    Sf = (diff s< 0);
+    Cf = (reg_b s< reg_a);
+    Of = sborrow(reg_b, reg_a);
+}
+
+:cmps^szSuf reg_b, reg_a  is op8=0x78 & szSuf ; reg_b & reg_a ; subop_lo=0x5 & subop_hi=0x0 {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0);
+    Sf = (diff s< 0);
+    Cf = (reg_b s< reg_a);
+    Of = sborrow(reg_b, reg_a);
+}
+
+:cmps^szSuf reg_b, reg_a  is op8=0xb8 & szSuf ; reg_b & reg_a ; subop_lo=0x5 & subop_hi=0x0 {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0);
+    Sf = (diff s< 0);
+    Cf = (reg_b s< reg_a);
+    Of = sborrow(reg_b, reg_a);
+}
+
+:cmp^szSuf reg_b, reg_a   is op8=0x38 & szSuf ; reg_b & reg_a ; subop_lo=0x6 & subop_hi=0x0 {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0);
+    Sf = (diff s< 0);
+    Cf = (reg_b < reg_a);
+    Of = sborrow(reg_b, reg_a);
+}
+
+:cmp^szSuf reg_b, reg_a   is op8=0x78 & szSuf ; reg_b & reg_a ; subop_lo=0x6 & subop_hi=0x0 {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0);
+    Sf = (diff s< 0);
+    Cf = (reg_b < reg_a);
+    Of = sborrow(reg_b, reg_a);
+}
+
+:cmp^szSuf reg_b, reg_a   is op8=0xb8 & szSuf ; reg_b & reg_a ; subop_lo=0x6 & subop_hi=0x0 {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0);
+    Sf = (diff s< 0);
+    Cf = (reg_b < reg_a);
+    Of = sborrow(reg_b, reg_a);
+}
