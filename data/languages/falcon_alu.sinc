@@ -969,3 +969,31 @@ szSuf: "b32" is sz=2  { }
     local s2:4 = simm16;
     reg_a = s1 * s2;
 }
+
+# ----------------------------------------------------------------------------
+# 2-byte register-register forms (sized class 0x2x / 0x3x).
+# Derived from envydis -V fuc5 and confirmed by the 256-opcode sweep test:
+#   b2 12  ->  mov b32 $r2 $r1      (dest = reg_a low nibble, src = reg_b high)
+#   a6 12  ->  cmp b32 $r1 $r2      (compares reg_b with reg_a)
+# These are the two highest-frequency missing opcodes in shipped GP102 FECS
+# microcode: 0xb2 appears 288 times, 0xa6 136 times.
+# ----------------------------------------------------------------------------
+:mov^szSuf reg_a, reg_b  is op8=0x32 & szSuf ; reg_a & reg_b { reg_a = reg_b; }
+:mov^szSuf reg_a, reg_b  is op8=0x72 & szSuf ; reg_a & reg_b { reg_a = reg_b; }
+:mov^szSuf reg_a, reg_b  is op8=0xb2 & szSuf ; reg_a & reg_b { reg_a = reg_b; }
+
+:cmp^szSuf reg_b, reg_a  is op8=0x26 & szSuf ; reg_b & reg_a {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < reg_a); Of = sborrow(reg_b, reg_a);
+}
+:cmp^szSuf reg_b, reg_a  is op8=0x66 & szSuf ; reg_b & reg_a {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < reg_a); Of = sborrow(reg_b, reg_a);
+}
+:cmp^szSuf reg_b, reg_a  is op8=0xa6 & szSuf ; reg_b & reg_a {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < reg_a); Of = sborrow(reg_b, reg_a);
+}

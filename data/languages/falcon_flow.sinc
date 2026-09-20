@@ -19,8 +19,17 @@
 # for the SLEIGH `goto` / `call` semantic, exporting a 4-byte varnode so
 # the size-resolver is happy.
 # ----------------------------------------------------------------------------
-Rel8Target:  reloc  is simm8  [ reloc = inst_next + simm8; ]  { export *:4 reloc; }
-Rel16Target: reloc  is simm16 [ reloc = inst_next + simm16; ] { export *:4 reloc; }
+# Falcon PC-relative targets are measured from the START of the instruction,
+# not from inst_next.  Verified against envydis at several base addresses:
+#   `f4 1b 07` at 0x100 -> 0x107, at 0x200 -> 0x207.
+Rel8Target:  reloc  is simm8  [ reloc = inst_start + simm8; ]  { export *:4 reloc; }
+Rel16Target: reloc  is simm16 [ reloc = inst_start + simm16; ] { export *:4 reloc; }
+
+# The 0x2x subop group (unconditional bra / call) does NOT use a relative
+# target -- the immediate is the absolute address.  Verified: `f5 20 34 12`
+# renders as `bra 0x1234` at base 0x0, 0x100 and 0x1000 alike.
+Abs8Target:  imm8   is imm8   { export *:4 imm8; }
+Abs16Target: imm16  is imm16  { export *:4 imm16; }
 Abs24Target: imm24  is imm24 { export *:4 imm24; }
 
 # ----------------------------------------------------------------------------
@@ -31,8 +40,8 @@ Abs24Target: imm24  is imm24 { export *:4 imm24; }
 # Encoding: byte0=0xf4, byte1=0x20 (predicate=0 + outer subop 0x20),
 # byte2 = signed pc-relative offset.
 # ----------------------------------------------------------------------------
-:bra Rel8Target  is op8=0xf4 ; b1_lo=0x0 & b1_hi=0x2 ; Rel8Target {
-    goto Rel8Target;
+:bra Abs8Target  is op8=0xf4 ; b1_lo=0x0 & b1_hi=0x2 ; Abs8Target {
+    goto Abs8Target;
 }
 
 # ----------------------------------------------------------------------------
@@ -55,10 +64,10 @@ Abs24Target: imm24  is imm24 { export *:4 imm24; }
 # T(ol0), N("call"), T(ct) }`: byte0=0xf4, byte1=0x21 (subop=0x21),
 # byte2/3 = 16-bit signed pc-relative target.
 # ----------------------------------------------------------------------------
-:call Rel16Target  is op8=0xf4 ; b1_lo=0x1 & b1_hi=0x2 ; Rel16Target {
+:call Abs8Target  is op8=0xf4 ; b1_lo=0x1 & b1_hi=0x2 ; Abs8Target {
     sp = sp - 4;
     *[ram]:4 sp = inst_next;
-    call Rel16Target;
+    call Abs8Target;
 }
 
 # ----------------------------------------------------------------------------
@@ -158,8 +167,8 @@ Abs24Target: imm24  is imm24 { export *:4 imm24; }
 # covered by the M1 unpredicated bra at line 34 above (op8=0xf4,
 # b1_lo=0x0, b1_hi=0x2).  The imm16 width variant (op8=0xf5) was
 # previously missing — add it now.
-:bra Rel16Target  is op8=0xf5 ; b1_lo=0x0 & b1_hi=0x2 ; Rel16Target {
-    goto Rel16Target;
+:bra Abs16Target  is op8=0xf5 ; b1_lo=0x0 & b1_hi=0x2 ; Abs16Target {
+    goto Abs16Target;
 }
 
 # sleep flag - envydis 0x000028f4 mask 0x00003fff.  byte1=0x28 → b1_lo=0x8,
