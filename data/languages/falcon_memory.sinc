@@ -142,15 +142,20 @@
 
 # ld reg, [sp + reg]   - byte0=(sz<<6)|0x3a, byte1=reg_b<<4|reg_a where
 # reg_b is dest and reg_a is the index added to sp (envydis dataspr).
-:ld^szSuf reg_b, ["sp", reg_a]  is op8=0x3a & szSuf ; reg_b & reg_a {
+#
+# THREE bytes, not two: isa.rst puts `ld [sp]` at the 3a/34 class with
+# subopcode 0, and the subopcode lives in byte2.  Modelling these as 2-byte
+# forms accepted every byte2 value -- including subops envydis rejects -- and
+# under-consumed one byte, which desynchronises a linear sweep.
+:ld^szSuf reg_b, ["sp", reg_a]  is op8=0x3a & szSuf ; reg_b & reg_a ; subop_lo=0x0 & subop_hi=0x0 {
     local addr:4 = sp + reg_a;
     reg_b = *[ram]:1 addr;
 }
-:ld^szSuf reg_b, ["sp", reg_a]  is op8=0x7a & szSuf ; reg_b & reg_a {
+:ld^szSuf reg_b, ["sp", reg_a]  is op8=0x7a & szSuf ; reg_b & reg_a ; subop_lo=0x0 & subop_hi=0x0 {
     local addr:4 = sp + (reg_a << 1);
     reg_b = *[ram]:2 addr;
 }
-:ld^szSuf reg_b, ["sp", reg_a]  is op8=0xba & szSuf ; reg_b & reg_a {
+:ld^szSuf reg_b, ["sp", reg_a]  is op8=0xba & szSuf ; reg_b & reg_a ; subop_lo=0x0 & subop_hi=0x0 {
     local addr:4 = sp + (reg_a << 2);
     reg_b = *[ram]:4 addr;
 }

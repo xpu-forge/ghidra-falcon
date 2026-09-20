@@ -1,0 +1,152 @@
+"""Mirror-image differential: our compiled SLEIGH vs envydis, on the same bytes.
+
+`test_envydis_validation.py` notes that comparing our *disassembly* against
+envydis "requires a headless Ghidra import and is the next step". It does not:
+`pypcode` loads a compiled `.sla` directly, so the mirror-image diff runs in
+process with no Ghidra import and no project.
+
+Covers the defects found on 2026-09-20 by differential against envydis and
+against shipped NVIDIA Pascal GP102 microcode:
+
+  * 0xd0/0xd1 are `mov reg, imm32` (5 bytes) on fuc5. They were shadowed by
+    the fuc4-only iowr/iowrs constructors, which are now gated into
+    falcon_fuc4_ext.sinc. This is the first instruction of every shipped
+    FECS/GPCCS image, so the shadowing mis-decoded those firmwares from byte 0.
+  * 0xe0 is `mulu`, not `bra`. A stray `bra Rel16Target` constructor sat on it
+    while the real branch forms were already present at 0xf4/0xf5.
+  * The whole-opcode sweep must stay free of mismatches and of over-claims
+    (decoding something envydis rejects).
+"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+pypcode = pytest.importorskip("pypcode")
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+LANGDIR = REPO_ROOT / "data" / "languages"
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+SIZES = {"b8", "b16", "b32"}
+
+
+def _envydis() -> str:
+    for p in (
+        Path("/path/to/envytools/build/envydis/envydis"),
+        Path.home() / ".envytools-cache/envytools/build/envydis/envydis",
+        Path("/usr/local/bin/envydis"),
+        Path("/opt/homebrew/bin/envydis"),
+    ):
+        if p.is_file():
+            return str(p)
+    found = shutil.which("envydis")
+    if not found:
+        pytest.skip("envydis not available")
+    return found
+
+
+@pytest.fixture(scope="module")
+def ctx():
+    """pypcode Context over our compiled fuc5 .sla, installed into its specfiles dir."""
+    sla = LANGDIR / "falcon_fuc5.sla"
+    if not sla.is_file():
+        pytest.skip("falcon_fuc5.sla not compiled (run support/sleigh -a data/languages)")
+    dest = Path(pypcode.SPECFILES_DIR) / "Falcon" / "data" / "languages"
+    dest.mkdir(parents=True, exist_ok=True)
+    for pat in ("*.sla", "*.ldefs", "*.pspec", "*.cspec"):
+        for f in LANGDIR.glob(pat):
+            dest.joinpath(f.name).write_bytes(f.read_bytes())
+    return pypcode.Context("Falcon:LE:32:fuc5")
+
+
+def envy_decode(exe: str, data: bytes, variant: str = "fuc5"):
+    """-> (mnemonic, length) of the first instruction, or (None, 0)."""
+    tmp = Path("/tmp/_pyp_envy.bin")
+    tmp.write_bytes(data)
+    out = ANSI.sub("", subprocess.run(
+        [exe, "-m", "falcon", "-V", variant, "-i", str(tmp)],
+        capture_output=True, text=True).stdout)
+    for line in out.splitlines():
+        m = re.match(r"^([0-9a-f]{8}):\s+((?:[0-9a-f]{2} )+)\s+(.*)$", line.strip())
+        if not m:
+            continue
+        toks = m.group(3).split()
+        while toks and len(toks[0]) <= 2 and toks[0].isupper():
+            toks = toks[1:]                      # envydis marker column
+        if not toks or toks[0].startswith("???"):
+            return None, 0
+        mn = toks[0] + (toks[1] if len(toks) > 1 and toks[1] in SIZES else "")
+        return mn.lower(), len(m.group(2).split())
+    return None, 0
+
+
+def gh_decode(ctx, data: bytes):
+    try:
+        ins = ctx.disassemble(data, base_address=0).instructions[0]
+    except Exception:
+        return None, 0
+    return ins.mnem.lower().replace("_", ""), ins.length
+
+
+@pytest.mark.parametrize("hexbytes,mnem,length", [
+    ("d012345678", "mov",  5),   # regression: was iowr (3b) — wrong from byte 0 of real firmware
+    ("d112345678", "mov",  5),   # regression: was iowrs (3b)
+    ("d212345678", "mov",  5),   # control: never shadowed
+    ("e0123456",   "mulu", 4),   # regression: a stray `bra` sat on the multiply opcode
+    ("e1123456",   "muls", 4),
+    ("c01234",     "mulu", 3),
+    ("100005",     "addb8",  3),
+    ("900005",     "addb32", 3),
+])
+def test_matches_envydis(ctx, hexbytes, mnem, length):
+    data = bytes.fromhex(hexbytes)
+    e_mn, e_len = envy_decode(_envydis(), data)
+    g_mn, g_len = gh_decode(ctx, data)
+    assert e_mn == mnem and e_len == length, f"oracle drifted: envydis says {e_mn}/{e_len}"
+    assert g_mn == mnem, f"mnemonic: ours={g_mn} envydis={e_mn}"
+    assert g_len == length, f"length: ours={g_len} envydis={e_len}"
+
+
+def test_first_instruction_of_shipped_firmware(ctx):
+    """GP102 FECS/GPCCS begin `d0 00 10 00 00` = mov $r0 0x1000, then mov $sp $r0."""
+    mn, ln = gh_decode(ctx, bytes.fromhex("d000100000"))
+    assert (mn, ln) == ("mov", 5), f"got {mn}/{ln} — firmware mis-decodes from byte 0"
+
+
+# Forms we decode that envydis rejects, each backed by isa.rst. envydis is an
+# oracle, not scripture: where it and the documentation disagree we follow the
+# documentation and record why here.
+#   0x39/0x79/0xb9 subop 2 = `mov` (isa.rst sized table, "39" column, v3+ units).
+#   envydis rejects it; the form does not occur in shipped GP102 microcode, so
+#   the disagreement is untestable against firmware and left in our favour.
+DOC_BACKED_ENVYDIS_REJECTS = {(0x39, 0x02), (0x79, 0x02), (0xB9, 0x02)}
+
+
+@pytest.mark.parametrize("tail", [
+    bytes([0x00] * 5),
+    bytes([0x12, 0x34, 0x56, 0x78, 0x9A]),
+    bytes([0xFF] * 5),
+    bytes([0x01, 0x02, 0x03, 0x04, 0x05]),
+    bytes([0x0A, 0x0B, 0x0C, 0x0D, 0x0E]),
+])
+def test_no_mismatches_or_overclaims_across_opcode_space(ctx, tail):
+    """Full byte0 sweep: never disagree with envydis, never decode what it rejects."""
+    exe = _envydis()
+    mismatches, overclaims = [], []
+    for op in range(256):
+        data = bytes([op]) + tail
+        e_mn, _ = envy_decode(exe, data)
+        g_mn, _ = gh_decode(ctx, data)
+        if g_mn and not e_mn:
+            if (op, tail[1]) in DOC_BACKED_ENVYDIS_REJECTS:
+                continue
+            overclaims.append((hex(op), hex(tail[1]), g_mn))
+        elif e_mn and g_mn and e_mn != g_mn:
+            mismatches.append((hex(op), e_mn, g_mn))
+    assert not mismatches, f"decode conflicts vs envydis: {mismatches}"
+    assert not overclaims, f"decoded opcodes envydis rejects: {overclaims}"
