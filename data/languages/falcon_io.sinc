@@ -35,10 +35,6 @@
 # iowr [reg + imm8 << 2], reg  - byte0 = 0xd0  (fuc4) / 0xf6 (fuc5).
 # Both byte0 values produce the same semantics.
 # ----------------------------------------------------------------------------
-:iowr [reg_b, imm8], reg_a   is op8=0xd0 ; reg_a & reg_b ; imm8 {
-    local addr:4 = reg_b + (imm8 << 2);
-    FalconIoWr(addr, reg_a);
-}
 :iowr [reg_b, imm8], reg_a   is op8=0xf6 ; reg_a & reg_b ; imm8 {
     local addr:4 = reg_b + (imm8 << 2);
     FalconIoWr(addr, reg_a);
@@ -47,10 +43,6 @@
 # ----------------------------------------------------------------------------
 # iowrs [reg + imm8 << 2], reg  - byte0 = 0xd1 (fuc4) / 0xf7 (fuc5).
 # ----------------------------------------------------------------------------
-:iowrs [reg_b, imm8], reg_a  is op8=0xd1 ; reg_a & reg_b ; imm8 {
-    local addr:4 = reg_b + (imm8 << 2);
-    FalconIoWrs(addr, reg_a);
-}
 :iowrs [reg_b, imm8], reg_a  is op8=0xf7 ; reg_a & reg_b ; imm8 {
     local addr:4 = reg_b + (imm8 << 2);
     FalconIoWrs(addr, reg_a);

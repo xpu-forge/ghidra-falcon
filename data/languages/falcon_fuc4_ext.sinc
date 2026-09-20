@@ -1,0 +1,24 @@
+# ============================================================================
+# fuc4-ONLY encodings.
+#
+# These byte0 values were reassigned in v5.  Keeping them in the shared topic
+# files made them active in BOTH languages, where they SHADOW the v5 meaning:
+# 0xd0/0xd1 are `mov reg, imm32` on fuc5 and that family (0xd2..0xdf) already
+# decodes correctly here -- only 0xd0/0xd1 were being stolen by iowr/iowrs.
+#
+# Verified against envydis -V fuc5 and against shipped Pascal GP102 microcode,
+# whose first instruction is `d0 00 10 00 00` = mov $r0 0x1000, followed by
+# mov $sp $r0 -- a stack prologue.
+# ============================================================================
+
+# iowr [reg + imm8 << 2], reg  - byte0 = 0xd0 on fuc4 (0xf6 on fuc5)
+:iowr [reg_b, imm8], reg_a   is op8=0xd0 ; reg_a & reg_b ; imm8 {
+    local addr:4 = reg_b + (imm8 << 2);
+    FalconIoWr(addr, reg_a);
+}
+
+# iowrs [reg + imm8 << 2], reg - byte0 = 0xd1 on fuc4 (0xf7 on fuc5)
+:iowrs [reg_b, imm8], reg_a  is op8=0xd1 ; reg_a & reg_b ; imm8 {
+    local addr:4 = reg_b + (imm8 << 2);
+    FalconIoWrs(addr, reg_a);
+}

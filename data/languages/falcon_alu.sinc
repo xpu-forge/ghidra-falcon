@@ -782,9 +782,9 @@ szSuf: "b32" is sz=2  { }
 :sext reg_b, imm8   is op8=0xf0 ; reg_b & b1_lo=0x2 ; imm8 {
     reg_b = FalconSext(reg_b, imm8:4);
 }
-:sext reg_b, imm16  is op8=0xf1 ; reg_b & b1_lo=0x2 ; imm16 {
-    reg_b = FalconSext(reg_b, imm16:4);
-}
+
+# NOTE: no `sext` at f1 subop 2 -- isa.rst lists f1 subops 0,1,3,4,5,6,7 only,
+# and envydis rejects f1/2.  sext is cx/ex subop 2, not f1.
 
 # sethi reg, imm — set high half of reg to imm.  IMM*H = imm shifted left
 # 16 bits per envytools' imm8hoff/imm16hoff (shift = 16).
@@ -952,3 +952,20 @@ szSuf: "b32" is sz=2  { }
     reg_b = reg_b s>> imm8;
 }
 
+
+# ----------------------------------------------------------------------------
+# Multiplication: mulu / muls  (isa.rst "Multiplication: mulu, muls")
+#   16x16 -> 32.  Sets no flags.  mulu zero-extends, muls sign-extends.
+#   Forms added here: R1,R2,I16 = e0/e1.  (c0/c1 live in falcon_misc.sinc.)
+#   (R2,R2,* forms f0/f1/fd/ff remain TODO.)
+# ----------------------------------------------------------------------------
+:mulu reg_a, reg_b, imm16  is op8=0xe0 ; reg_a & reg_b ; imm16 {
+    local s1:4 = reg_b & 0xffff;
+    local s2:4 = imm16;
+    reg_a = s1 * s2;
+}
+:muls reg_a, reg_b, simm16 is op8=0xe1 ; reg_a & reg_b ; simm16 {
+    local s1:4 = sext(reg_b:2);
+    local s2:4 = simm16;
+    reg_a = s1 * s2;
+}

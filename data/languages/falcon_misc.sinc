@@ -36,11 +36,14 @@
 # byte2 = imm8.
 # ----------------------------------------------------------------------------
 :mulu reg_a, reg_b, imm8  is op8=0xc0 ; reg_a & reg_b ; imm8 {
-    reg_a = FalconMulu(reg_b, imm8:4);
+    local s1:4 = reg_b & 0xffff;
+    local s2:4 = imm8;
+    reg_a = s1 * s2;
 }
 :muls reg_a, reg_b, simm8  is op8=0xc1 ; reg_a & reg_b ; simm8 {
-    local s:4 = sext(simm8:1);
-    reg_a = FalconMuls(reg_b, s);
+    local s1:4 = sext(reg_b:2);
+    local s2:4 = simm8;
+    reg_a = s1 * s2;
 }
 :sext reg_a, reg_b, imm8  is op8=0xc2 ; reg_a & reg_b ; imm8 {
     reg_a = FalconSext(reg_b, imm8:4);
