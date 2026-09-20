@@ -171,3 +171,21 @@
 :ld^szSuf reg_a, [reg_b]  is op8=0xbf & szSuf ; reg_a & reg_b {
     reg_a = *[ram]:4 reg_b;
 }
+
+# ----------------------------------------------------------------------------
+# st reg, [reg + reg*scale] - sized class 0x3c (O3 R3D R2S R1S), byte2 subop 9.
+# Mirror of the existing ld at subop 8.  envydis: `bc cb f9` ->
+# st b32 D[$r12+$r15*0x4] $r11   (base = reg_b, index = reg_c, value = reg_a)
+# ----------------------------------------------------------------------------
+:st^szSuf [reg_b, reg_c], reg_a  is op8=0x3c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x9 {
+    local addr:4 = reg_b + (reg_c << 0);
+    *[ram]:1 addr = reg_a:1;
+}
+:st^szSuf [reg_b, reg_c], reg_a  is op8=0x7c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x9 {
+    local addr:4 = reg_b + (reg_c << 1);
+    *[ram]:2 addr = reg_a:2;
+}
+:st^szSuf [reg_b, reg_c], reg_a  is op8=0xbc & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x9 {
+    local addr:4 = reg_b + (reg_c << 2);
+    *[ram]:4 addr = reg_a:4;
+}

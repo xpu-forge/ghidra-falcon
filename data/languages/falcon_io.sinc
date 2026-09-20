@@ -80,3 +80,15 @@
 :setp reg_b, reg_a     is op8=0xfa ; reg_b & reg_a ; subop_lo=0x8 & subop_hi=0x0 {
     FalconSetPred(reg_b, reg_a);
 }
+
+# ----------------------------------------------------------------------------
+# iord reg_c, I[reg_b + reg_a*4]  - byte0=0xff, byte2 subop 0xf.
+# isa.rst unsized table: `ff subop f = iord`, form O3 R3D R2S R1S.
+# envydis: `ff de ff` -> iord $r15 I[$r13+$r14*0x4]  (base=reg_b, index=reg_a).
+# Same three-register shape as the existing ld at 0x3c.  52 sites in GP102
+# FECS microcode, and the instruction that halted the first bring-up.
+# ----------------------------------------------------------------------------
+:iord reg_c, [reg_b, reg_a]  is op8=0xff ; reg_b & reg_a ; reg_c & subop_lo=0xf {
+    local addr:4 = reg_b + (reg_a << 2);
+    reg_c = FalconIoRd(addr);
+}

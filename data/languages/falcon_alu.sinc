@@ -320,71 +320,8 @@ szSuf: "b32" is sz=2  { }
 # Each produces Cf/Zf/Sf/Of from the subtraction reg_b - reg_a.
 # ----------------------------------------------------------------------------
 
-:cmpu^szSuf reg_b, reg_a  is op8=0x38 & szSuf ; reg_b & reg_a ; subop_lo=0x4 & subop_hi=0x0 {
-    local diff:4 = reg_b - reg_a;
-    Zf = (diff == 0);
-    Sf = (diff s< 0);
-    Cf = (reg_b < reg_a);
-    Of = scarry(reg_b, ~reg_a);
-}
-:cmpu^szSuf reg_b, reg_a  is op8=0x78 & szSuf ; reg_b & reg_a ; subop_lo=0x4 & subop_hi=0x0 {
-    local diff:4 = reg_b - reg_a;
-    Zf = (diff == 0);
-    Sf = (diff s< 0);
-    Cf = (reg_b < reg_a);
-    Of = scarry(reg_b, ~reg_a);
-}
-:cmpu^szSuf reg_b, reg_a  is op8=0xb8 & szSuf ; reg_b & reg_a ; subop_lo=0x4 & subop_hi=0x0 {
-    local diff:4 = reg_b - reg_a;
-    Zf = (diff == 0);
-    Sf = (diff s< 0);
-    Cf = (reg_b < reg_a);
-    Of = scarry(reg_b, ~reg_a);
-}
 
-:cmps^szSuf reg_b, reg_a  is op8=0x38 & szSuf ; reg_b & reg_a ; subop_lo=0x5 & subop_hi=0x0 {
-    local diff:4 = reg_b - reg_a;
-    Zf = (diff == 0);
-    Sf = (diff s< 0);
-    Cf = (reg_b s< reg_a);
-    Of = sborrow(reg_b, reg_a);
-}
-:cmps^szSuf reg_b, reg_a  is op8=0x78 & szSuf ; reg_b & reg_a ; subop_lo=0x5 & subop_hi=0x0 {
-    local diff:4 = reg_b - reg_a;
-    Zf = (diff == 0);
-    Sf = (diff s< 0);
-    Cf = (reg_b s< reg_a);
-    Of = sborrow(reg_b, reg_a);
-}
-:cmps^szSuf reg_b, reg_a  is op8=0xb8 & szSuf ; reg_b & reg_a ; subop_lo=0x5 & subop_hi=0x0 {
-    local diff:4 = reg_b - reg_a;
-    Zf = (diff == 0);
-    Sf = (diff s< 0);
-    Cf = (reg_b s< reg_a);
-    Of = sborrow(reg_b, reg_a);
-}
 
-:cmp^szSuf reg_b, reg_a   is op8=0x38 & szSuf ; reg_b & reg_a ; subop_lo=0x6 & subop_hi=0x0 {
-    local diff:4 = reg_b - reg_a;
-    Zf = (diff == 0);
-    Sf = (diff s< 0);
-    Cf = (reg_b < reg_a);
-    Of = sborrow(reg_b, reg_a);
-}
-:cmp^szSuf reg_b, reg_a   is op8=0x78 & szSuf ; reg_b & reg_a ; subop_lo=0x6 & subop_hi=0x0 {
-    local diff:4 = reg_b - reg_a;
-    Zf = (diff == 0);
-    Sf = (diff s< 0);
-    Cf = (reg_b < reg_a);
-    Of = sborrow(reg_b, reg_a);
-}
-:cmp^szSuf reg_b, reg_a   is op8=0xb8 & szSuf ; reg_b & reg_a ; subop_lo=0x6 & subop_hi=0x0 {
-    local diff:4 = reg_b - reg_a;
-    Zf = (diff == 0);
-    Sf = (diff s< 0);
-    Cf = (reg_b < reg_a);
-    Of = sborrow(reg_b, reg_a);
-}
 
 # ============================================================================
 # M2 — encoding-completeness additions.
@@ -968,4 +905,207 @@ szSuf: "b32" is sz=2  { }
     local s1:4 = sext(reg_b:2);
     local s2:4 = simm16;
     reg_a = s1 * s2;
+}
+
+# ----------------------------------------------------------------------------
+# 2-byte register-register forms (sized class 0x2x / 0x3x).
+# Derived from envydis -V fuc5 and confirmed by the 256-opcode sweep test:
+#   b2 12  ->  mov b32 $r2 $r1      (dest = reg_a low nibble, src = reg_b high)
+#   a6 12  ->  cmp b32 $r1 $r2      (compares reg_b with reg_a)
+# These are the two highest-frequency missing opcodes in shipped GP102 FECS
+# microcode: 0xb2 appears 288 times, 0xa6 136 times.
+# ----------------------------------------------------------------------------
+:mov^szSuf reg_a, reg_b  is op8=0x32 & szSuf ; reg_a & reg_b { reg_a = reg_b; }
+:mov^szSuf reg_a, reg_b  is op8=0x72 & szSuf ; reg_a & reg_b { reg_a = reg_b; }
+:mov^szSuf reg_a, reg_b  is op8=0xb2 & szSuf ; reg_a & reg_b { reg_a = reg_b; }
+
+:cmp^szSuf reg_b, reg_a  is op8=0x26 & szSuf ; reg_b & reg_a {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < reg_a); Of = sborrow(reg_b, reg_a);
+}
+:cmp^szSuf reg_b, reg_a  is op8=0x66 & szSuf ; reg_b & reg_a {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < reg_a); Of = sborrow(reg_b, reg_a);
+}
+:cmp^szSuf reg_b, reg_a  is op8=0xa6 & szSuf ; reg_b & reg_a {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < reg_a); Of = sborrow(reg_b, reg_a);
+}
+
+# ----------------------------------------------------------------------------
+# fuc5 5-byte arithmetic: byte0=(sz<<6)|0x38, byte1=reg_b<<4|reg_a,
+# bytes2-3 = imm16, byte4 = subopcode.  envydis falcon.c rows
+# 0x0?0000038 with mask 0x0f0000003f, F_FUC5P: 0 add, 1 adc, 2 sub, 3 sbb.
+# ----------------------------------------------------------------------------
+:add^szSuf reg_a, reg_b, imm16  is op8=0x38 & szSuf ; reg_a & reg_b ; imm16 ; subop_lo=0x0 & subop_hi=0x0 {
+    reg_a = reg_b + imm16;
+}
+:adc^szSuf reg_a, reg_b, imm16  is op8=0x38 & szSuf ; reg_a & reg_b ; imm16 ; subop_lo=0x1 & subop_hi=0x0 {
+    reg_a = reg_b + imm16 + zext(Cf);
+}
+:sub^szSuf reg_a, reg_b, imm16  is op8=0x38 & szSuf ; reg_a & reg_b ; imm16 ; subop_lo=0x2 & subop_hi=0x0 {
+    reg_a = reg_b - imm16;
+}
+:sbb^szSuf reg_a, reg_b, imm16  is op8=0x38 & szSuf ; reg_a & reg_b ; imm16 ; subop_lo=0x3 & subop_hi=0x0 {
+    reg_a = reg_b - imm16 - zext(Cf);
+}
+:add^szSuf reg_a, reg_b, imm16  is op8=0x78 & szSuf ; reg_a & reg_b ; imm16 ; subop_lo=0x0 & subop_hi=0x0 {
+    reg_a = reg_b + imm16;
+}
+:adc^szSuf reg_a, reg_b, imm16  is op8=0x78 & szSuf ; reg_a & reg_b ; imm16 ; subop_lo=0x1 & subop_hi=0x0 {
+    reg_a = reg_b + imm16 + zext(Cf);
+}
+:sub^szSuf reg_a, reg_b, imm16  is op8=0x78 & szSuf ; reg_a & reg_b ; imm16 ; subop_lo=0x2 & subop_hi=0x0 {
+    reg_a = reg_b - imm16;
+}
+:sbb^szSuf reg_a, reg_b, imm16  is op8=0x78 & szSuf ; reg_a & reg_b ; imm16 ; subop_lo=0x3 & subop_hi=0x0 {
+    reg_a = reg_b - imm16 - zext(Cf);
+}
+:add^szSuf reg_a, reg_b, imm16  is op8=0xb8 & szSuf ; reg_a & reg_b ; imm16 ; subop_lo=0x0 & subop_hi=0x0 {
+    reg_a = reg_b + imm16;
+}
+:adc^szSuf reg_a, reg_b, imm16  is op8=0xb8 & szSuf ; reg_a & reg_b ; imm16 ; subop_lo=0x1 & subop_hi=0x0 {
+    reg_a = reg_b + imm16 + zext(Cf);
+}
+:sub^szSuf reg_a, reg_b, imm16  is op8=0xb8 & szSuf ; reg_a & reg_b ; imm16 ; subop_lo=0x2 & subop_hi=0x0 {
+    reg_a = reg_b - imm16;
+}
+:sbb^szSuf reg_a, reg_b, imm16  is op8=0xb8 & szSuf ; reg_a & reg_b ; imm16 ; subop_lo=0x3 & subop_hi=0x0 {
+    reg_a = reg_b - imm16 - zext(Cf);
+}
+
+# ----------------------------------------------------------------------------
+# Sized classes 0x30 (O2 R2S I8) and 0x31 (O2 R2S I16): byte1 = reg<<4|subop.
+#   subop 1 = st D[$sp + imm*scale], reg   (scale = 1/2/4 by operand size)
+#   subop 4/5/6 = cmpu / cmps / cmp
+# 105 st + 82 cmp sites in shipped GP102 microcode.
+# ----------------------------------------------------------------------------
+:st^szSuf ["sp", imm8], reg_b  is op8=0x30 & szSuf ; reg_b & b1_lo=0x1 ; imm8 {
+    local addr:4 = sp + (imm8 << 0);
+    *[ram]:1 addr = reg_b:1;
+}
+:cmpu^szSuf reg_b, imm8  is op8=0x30 & szSuf ; reg_b & b1_lo=0x4 ; imm8 {
+    local diff:4 = reg_b - imm8;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < imm8); Of = sborrow(reg_b, imm8);
+}
+:cmps^szSuf reg_b, imm8  is op8=0x30 & szSuf ; reg_b & b1_lo=0x5 ; imm8 {
+    local diff:4 = reg_b - imm8;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < imm8); Of = sborrow(reg_b, imm8);
+}
+:cmp^szSuf reg_b, imm8  is op8=0x30 & szSuf ; reg_b & b1_lo=0x6 ; imm8 {
+    local diff:4 = reg_b - imm8;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < imm8); Of = sborrow(reg_b, imm8);
+}
+:st^szSuf ["sp", imm8], reg_b  is op8=0x70 & szSuf ; reg_b & b1_lo=0x1 ; imm8 {
+    local addr:4 = sp + (imm8 << 1);
+    *[ram]:2 addr = reg_b:2;
+}
+:cmpu^szSuf reg_b, imm8  is op8=0x70 & szSuf ; reg_b & b1_lo=0x4 ; imm8 {
+    local diff:4 = reg_b - imm8;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < imm8); Of = sborrow(reg_b, imm8);
+}
+:cmps^szSuf reg_b, imm8  is op8=0x70 & szSuf ; reg_b & b1_lo=0x5 ; imm8 {
+    local diff:4 = reg_b - imm8;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < imm8); Of = sborrow(reg_b, imm8);
+}
+:cmp^szSuf reg_b, imm8  is op8=0x70 & szSuf ; reg_b & b1_lo=0x6 ; imm8 {
+    local diff:4 = reg_b - imm8;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < imm8); Of = sborrow(reg_b, imm8);
+}
+:st^szSuf ["sp", imm8], reg_b  is op8=0xb0 & szSuf ; reg_b & b1_lo=0x1 ; imm8 {
+    local addr:4 = sp + (imm8 << 2);
+    *[ram]:4 addr = reg_b:4;
+}
+:cmpu^szSuf reg_b, imm8  is op8=0xb0 & szSuf ; reg_b & b1_lo=0x4 ; imm8 {
+    local diff:4 = reg_b - imm8;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < imm8); Of = sborrow(reg_b, imm8);
+}
+:cmps^szSuf reg_b, imm8  is op8=0xb0 & szSuf ; reg_b & b1_lo=0x5 ; imm8 {
+    local diff:4 = reg_b - imm8;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < imm8); Of = sborrow(reg_b, imm8);
+}
+:cmp^szSuf reg_b, imm8  is op8=0xb0 & szSuf ; reg_b & b1_lo=0x6 ; imm8 {
+    local diff:4 = reg_b - imm8;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < imm8); Of = sborrow(reg_b, imm8);
+}
+:cmpu^szSuf reg_b, imm16  is op8=0x31 & szSuf ; reg_b & b1_lo=0x4 ; imm16 {
+    local diff:4 = reg_b - imm16;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < imm16); Of = sborrow(reg_b, imm16);
+}
+:cmps^szSuf reg_b, imm16  is op8=0x31 & szSuf ; reg_b & b1_lo=0x5 ; imm16 {
+    local diff:4 = reg_b - imm16;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < imm16); Of = sborrow(reg_b, imm16);
+}
+:cmp^szSuf reg_b, imm16  is op8=0x31 & szSuf ; reg_b & b1_lo=0x6 ; imm16 {
+    local diff:4 = reg_b - imm16;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < imm16); Of = sborrow(reg_b, imm16);
+}
+:cmpu^szSuf reg_b, imm16  is op8=0x71 & szSuf ; reg_b & b1_lo=0x4 ; imm16 {
+    local diff:4 = reg_b - imm16;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < imm16); Of = sborrow(reg_b, imm16);
+}
+:cmps^szSuf reg_b, imm16  is op8=0x71 & szSuf ; reg_b & b1_lo=0x5 ; imm16 {
+    local diff:4 = reg_b - imm16;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < imm16); Of = sborrow(reg_b, imm16);
+}
+:cmp^szSuf reg_b, imm16  is op8=0x71 & szSuf ; reg_b & b1_lo=0x6 ; imm16 {
+    local diff:4 = reg_b - imm16;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < imm16); Of = sborrow(reg_b, imm16);
+}
+:cmpu^szSuf reg_b, imm16  is op8=0xb1 & szSuf ; reg_b & b1_lo=0x4 ; imm16 {
+    local diff:4 = reg_b - imm16;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < imm16); Of = sborrow(reg_b, imm16);
+}
+:cmps^szSuf reg_b, imm16  is op8=0xb1 & szSuf ; reg_b & b1_lo=0x5 ; imm16 {
+    local diff:4 = reg_b - imm16;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < imm16); Of = sborrow(reg_b, imm16);
+}
+:cmp^szSuf reg_b, imm16  is op8=0xb1 & szSuf ; reg_b & b1_lo=0x6 ; imm16 {
+    local diff:4 = reg_b - imm16;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < imm16); Of = sborrow(reg_b, imm16);
+}
+
+# ----------------------------------------------------------------------------
+# Sized class 0x39 (O3 R1D R2S), byte2 subopcode: 0 not, 1 neg.
+# isa.rst sized table; mov (subop 2) and hswap (3) are already present.
+# envydis: `b9 49 00` -> not b32 $r9 $r4   (dest = reg_a, src = reg_b)
+# ----------------------------------------------------------------------------
+:not^szSuf reg_a, reg_b  is op8=0x39 & szSuf ; reg_a & reg_b ; subop_lo=0x0 & subop_hi=0x0 {
+    reg_a = ~reg_b;
+}
+:neg^szSuf reg_a, reg_b  is op8=0x39 & szSuf ; reg_a & reg_b ; subop_lo=0x1 & subop_hi=0x0 {
+    reg_a = -reg_b;
+}
+:not^szSuf reg_a, reg_b  is op8=0x79 & szSuf ; reg_a & reg_b ; subop_lo=0x0 & subop_hi=0x0 {
+    reg_a = ~reg_b;
+}
+:neg^szSuf reg_a, reg_b  is op8=0x79 & szSuf ; reg_a & reg_b ; subop_lo=0x1 & subop_hi=0x0 {
+    reg_a = -reg_b;
+}
+:not^szSuf reg_a, reg_b  is op8=0xb9 & szSuf ; reg_a & reg_b ; subop_lo=0x0 & subop_hi=0x0 {
+    reg_a = ~reg_b;
+}
+:neg^szSuf reg_a, reg_b  is op8=0xb9 & szSuf ; reg_a & reg_b ; subop_lo=0x1 & subop_hi=0x0 {
+    reg_a = -reg_b;
 }
