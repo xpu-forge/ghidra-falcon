@@ -19,15 +19,15 @@
 # ----------------------------------------------------------------------------
 :ld^szSuf reg_a, [reg_b, imm8]  is op8=0x18 & szSuf ; reg_a & reg_b ; imm8 {
     local addr:4 = reg_b + imm8;
-    reg_a = *[ram]:1 addr;
+    reg_a = *[dmem]:1 addr;
 }
 :ld^szSuf reg_a, [reg_b, imm8]  is op8=0x58 & szSuf ; reg_a & reg_b ; imm8 {
     local addr:4 = reg_b + (imm8 << 1);
-    reg_a = *[ram]:2 addr;
+    reg_a = *[dmem]:2 addr;
 }
 :ld^szSuf reg_a, [reg_b, imm8]  is op8=0x98 & szSuf ; reg_a & reg_b ; imm8 {
     local addr:4 = reg_b + (imm8 << 2);
-    reg_a = *[ram]:4 addr;
+    reg_a = *[dmem]:4 addr;
 }
 
 # ----------------------------------------------------------------------------
@@ -36,15 +36,15 @@
 # ----------------------------------------------------------------------------
 :st^szSuf [reg_b, imm8], reg_a  is op8=0x35 & szSuf ; reg_a & reg_b ; imm8 {
     local addr:4 = reg_b + imm8;
-    *[ram]:1 addr = reg_a:1;
+    *[dmem]:1 addr = reg_a:1;
 }
 :st^szSuf [reg_b, imm8], reg_a  is op8=0x75 & szSuf ; reg_a & reg_b ; imm8 {
     local addr:4 = reg_b + (imm8 << 1);
-    *[ram]:2 addr = reg_a:2;
+    *[dmem]:2 addr = reg_a:2;
 }
 :st^szSuf [reg_b, imm8], reg_a  is op8=0xb5 & szSuf ; reg_a & reg_b ; imm8 {
     local addr:4 = reg_b + (imm8 << 2);
-    *[ram]:4 addr = reg_a;
+    *[dmem]:4 addr = reg_a;
 }
 
 # ----------------------------------------------------------------------------
@@ -54,15 +54,15 @@
 # ----------------------------------------------------------------------------
 :ld^szSuf reg_c, [reg_b, reg_a]  is op8=0x3c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x8 {
     local addr:4 = reg_b + reg_a;
-    reg_c = *[ram]:1 addr;
+    reg_c = *[dmem]:1 addr;
 }
 :ld^szSuf reg_c, [reg_b, reg_a]  is op8=0x7c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x8 {
     local addr:4 = reg_b + (reg_a << 1);
-    reg_c = *[ram]:2 addr;
+    reg_c = *[dmem]:2 addr;
 }
 :ld^szSuf reg_c, [reg_b, reg_a]  is op8=0xbc & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x8 {
     local addr:4 = reg_b + (reg_a << 2);
-    reg_c = *[ram]:4 addr;
+    reg_c = *[dmem]:4 addr;
 }
 
 # ----------------------------------------------------------------------------
@@ -71,14 +71,14 @@
 # ----------------------------------------------------------------------------
 :push reg_b    is op8=0xf9 ; reg_b & b1_lo=0x0 {
     sp = sp - 4;
-    *[ram]:4 sp = reg_b;
+    *[dmem]:4 sp = reg_b;
 }
 
 # ----------------------------------------------------------------------------
 # pop reg    - 2-byte (byte0=0xfc, byte1 low = 0, byte1 high = REG1).
 # ----------------------------------------------------------------------------
 :pop reg_b     is op8=0xfc ; reg_b & b1_lo=0x0 {
-    reg_b = *[ram]:4 sp;
+    reg_b = *[dmem]:4 sp;
     sp = sp + 4;
 }
 
@@ -116,28 +116,28 @@
 # st [reg], reg — 2-byte F_FUC5P (envydis 0x00000020, mask 0x0000003f).
 # byte0=(sz<<6)|0x20, byte1=reg_b<<4|reg_a.  No imm/scale; address = reg_b.
 :st^szSuf [reg_b], reg_a  is op8=0x20 & szSuf ; reg_a & reg_b {
-    *[ram]:1 reg_b = reg_a:1;
+    *[dmem]:1 reg_b = reg_a:1;
 }
 :st^szSuf [reg_b], reg_a  is op8=0x60 & szSuf ; reg_a & reg_b {
-    *[ram]:2 reg_b = reg_a:2;
+    *[dmem]:2 reg_b = reg_a:2;
 }
 :st^szSuf [reg_b], reg_a  is op8=0xa0 & szSuf ; reg_a & reg_b {
-    *[ram]:4 reg_b = reg_a;
+    *[dmem]:4 reg_b = reg_a;
 }
 
 # ld reg, [sp + imm]   - byte0=(sz<<6)|0x34, byte1 high = reg, byte2 = imm8.
 # envydis 0x00000034 mask 0x00000f3f.
 :ld^szSuf reg_b, ["sp", imm8]  is op8=0x34 & szSuf ; reg_b & b1_lo=0x0 ; imm8 {
     local addr:4 = sp + imm8;
-    reg_b = *[ram]:1 addr;
+    reg_b = *[dmem]:1 addr;
 }
 :ld^szSuf reg_b, ["sp", imm8]  is op8=0x74 & szSuf ; reg_b & b1_lo=0x0 ; imm8 {
     local addr:4 = sp + (imm8 << 1);
-    reg_b = *[ram]:2 addr;
+    reg_b = *[dmem]:2 addr;
 }
 :ld^szSuf reg_b, ["sp", imm8]  is op8=0xb4 & szSuf ; reg_b & b1_lo=0x0 ; imm8 {
     local addr:4 = sp + (imm8 << 2);
-    reg_b = *[ram]:4 addr;
+    reg_b = *[dmem]:4 addr;
 }
 
 # ld reg, [sp + reg]   - byte0=(sz<<6)|0x3a, byte1=reg_b<<4|reg_a where
@@ -149,27 +149,27 @@
 # under-consumed one byte, which desynchronises a linear sweep.
 :ld^szSuf reg_b, ["sp", reg_a]  is op8=0x3a & szSuf ; reg_b & reg_a ; subop_lo=0x0 & subop_hi=0x0 {
     local addr:4 = sp + reg_a;
-    reg_b = *[ram]:1 addr;
+    reg_b = *[dmem]:1 addr;
 }
 :ld^szSuf reg_b, ["sp", reg_a]  is op8=0x7a & szSuf ; reg_b & reg_a ; subop_lo=0x0 & subop_hi=0x0 {
     local addr:4 = sp + (reg_a << 1);
-    reg_b = *[ram]:2 addr;
+    reg_b = *[dmem]:2 addr;
 }
 :ld^szSuf reg_b, ["sp", reg_a]  is op8=0xba & szSuf ; reg_b & reg_a ; subop_lo=0x0 & subop_hi=0x0 {
     local addr:4 = sp + (reg_a << 2);
-    reg_b = *[ram]:4 addr;
+    reg_b = *[dmem]:4 addr;
 }
 
 # ld reg, [reg]   - F_FUC5P 2-byte form (envydis 0x0000003f).
 # byte0=(sz<<6)|0x3f, byte1=reg_b<<4|reg_a, reg_a=dest, reg_b=base.
 :ld^szSuf reg_a, [reg_b]  is op8=0x3f & szSuf ; reg_a & reg_b {
-    reg_a = *[ram]:1 reg_b;
+    reg_a = *[dmem]:1 reg_b;
 }
 :ld^szSuf reg_a, [reg_b]  is op8=0x7f & szSuf ; reg_a & reg_b {
-    reg_a = zext(*[ram]:2 reg_b);
+    reg_a = zext(*[dmem]:2 reg_b);
 }
 :ld^szSuf reg_a, [reg_b]  is op8=0xbf & szSuf ; reg_a & reg_b {
-    reg_a = *[ram]:4 reg_b;
+    reg_a = *[dmem]:4 reg_b;
 }
 
 # ----------------------------------------------------------------------------
@@ -179,13 +179,13 @@
 # ----------------------------------------------------------------------------
 :st^szSuf [reg_b, reg_c], reg_a  is op8=0x3c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x9 {
     local addr:4 = reg_b + (reg_c << 0);
-    *[ram]:1 addr = reg_a:1;
+    *[dmem]:1 addr = reg_a:1;
 }
 :st^szSuf [reg_b, reg_c], reg_a  is op8=0x7c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x9 {
     local addr:4 = reg_b + (reg_c << 1);
-    *[ram]:2 addr = reg_a:2;
+    *[dmem]:2 addr = reg_a:2;
 }
 :st^szSuf [reg_b, reg_c], reg_a  is op8=0xbc & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x9 {
     local addr:4 = reg_b + (reg_c << 2);
-    *[ram]:4 addr = reg_a:4;
+    *[dmem]:4 addr = reg_a:4;
 }

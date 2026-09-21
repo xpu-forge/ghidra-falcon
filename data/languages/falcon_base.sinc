@@ -36,8 +36,9 @@ define alignment=1;
 #   io       : memory-mapped engine register space (iord/iowr targets).
 #   register : SLEIGH register file.
 # ----------------------------------------------------------------------------
-define space ram      type=ram_space size=4 default;
-define space io       type=ram_space size=4;
+define space ram      type=ram_space size=4 default;   # IMEM - code
+define space dmem     type=ram_space size=4;           # DMEM - data (Harvard)
+define space io       type=ram_space size=4;           # engine MMIO
 define space register type=ram_space size=4;
 
 # ----------------------------------------------------------------------------
@@ -188,10 +189,6 @@ attach variables [ creg_a creg_b ] [
 # arithmetic - host-engine MMIO, on-die crypto coprocessor, DMA staging,
 # and other Falcon-specific side effects.
 # ----------------------------------------------------------------------------
-define pcodeop FalconIoRd;       # iord:  read engine MMIO at io[addr]
-define pcodeop FalconIoWr;       # iowr:  write engine MMIO at io[addr]
-define pcodeop FalconIoRds;      # iords: secure-mode iord
-define pcodeop FalconIoWrs;      # iowrs: secure-mode iowr
 define pcodeop FalconCrypt;      # crypt coprocessor scripted op (fuc5)
 define pcodeop FalconCryptImm;   # crypt immediate-mode op (fuc5)
 define pcodeop FalconXdLd;       # xdld:  DMEM -> external DMA stage

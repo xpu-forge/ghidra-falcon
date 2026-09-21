@@ -8,7 +8,12 @@
 #   IORI : [reg + scaled_imm8 * 4]  -> base = reg_b, scaled by 4 (b32)
 #   IORR : [reg + reg * 4]          -> base = reg_b, index = reg_a
 #
-# We surface the engine-MMIO accesses as FalconIoRd / FalconIoWr pcodeops
+# Engine MMIO is a real address space (io.rst: "writes a word to IO space"),
+# so these lower to loads and stores in the `io` space rather than to opaque
+# pcodeops.  That is more informative for analysis -- Ghidra shows the io
+# references -- and it lets the p-code emulator execute them directly.
+# The iowr/iowrs asynchronous-vs-synchronous distinction is a timing property
+# and is not modelled; the address and value are.
 # so downstream analyzers can recognise them and the decompiler does not
 # inline the MMIO read as if it were normal memory.
 # ============================================================================
@@ -19,7 +24,7 @@
 # ----------------------------------------------------------------------------
 :iord reg_a, [reg_b, imm8]   is op8=0xcf ; reg_a & reg_b ; imm8 {
     local addr:4 = reg_b + (imm8 << 2);
-    reg_a = FalconIoRd(addr);
+    reg_a = *[io]:4 addr;
 }
 
 # ----------------------------------------------------------------------------
@@ -28,7 +33,7 @@
 # ----------------------------------------------------------------------------
 :iords reg_a, [reg_b, imm8]  is op8=0xce ; reg_a & reg_b ; imm8 {
     local addr:4 = reg_b + (imm8 << 2);
-    reg_a = FalconIoRds(addr);
+    reg_a = *[io]:4 addr;
 }
 
 # ----------------------------------------------------------------------------
@@ -37,7 +42,7 @@
 # ----------------------------------------------------------------------------
 :iowr [reg_b, imm8], reg_a   is op8=0xf6 ; reg_a & reg_b ; imm8 {
     local addr:4 = reg_b + (imm8 << 2);
-    FalconIoWr(addr, reg_a);
+    *[io]:4 addr = reg_a;
 }
 
 # ----------------------------------------------------------------------------
@@ -45,7 +50,7 @@
 # ----------------------------------------------------------------------------
 :iowrs [reg_b, imm8], reg_a  is op8=0xf7 ; reg_a & reg_b ; imm8 {
     local addr:4 = reg_b + (imm8 << 2);
-    FalconIoWrs(addr, reg_a);
+    *[io]:4 addr = reg_a;
 }
 
 # ----------------------------------------------------------------------------
@@ -62,11 +67,11 @@
 
 :iowr [reg_b, reg_a]   is op8=0xfa ; reg_b & reg_a ; subop_lo=0x0 & subop_hi=0x0 {
     local addr:4 = reg_b + (reg_a << 2);
-    FalconIoWr(addr, reg_a);
+    *[io]:4 addr = reg_a;
 }
 :iowrs [reg_b, reg_a]  is op8=0xfa ; reg_b & reg_a ; subop_lo=0x1 & subop_hi=0x0 {
     local addr:4 = reg_b + (reg_a << 2);
-    FalconIoWrs(addr, reg_a);
+    *[io]:4 addr = reg_a;
 }
 :xcld reg_b, reg_a     is op8=0xfa ; reg_b & reg_a ; subop_lo=0x4 & subop_hi=0x0 {
     FalconXcLd(reg_b, reg_a);
@@ -90,5 +95,5 @@
 # ----------------------------------------------------------------------------
 :iord reg_c, [reg_b, reg_a]  is op8=0xff ; reg_b & reg_a ; reg_c & subop_lo=0xf {
     local addr:4 = reg_b + (reg_a << 2);
-    reg_c = FalconIoRd(addr);
+    reg_c = *[io]:4 addr;
 }
