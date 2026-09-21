@@ -252,24 +252,42 @@ szSuf: "b32" is sz=2  { }
 # ----------------------------------------------------------------------------
 
 :and reg_a, reg_b, imm8  is op8=0xc4 ; reg_a & reg_b ; imm8 {
-    reg_a = reg_b & imm8;
+    local res:4 = reg_b & imm8;
+    Cf = 0; Of = 0;
+    Sf = res s< 0; Zf = res == 0;
+    reg_a = res;
 }
 :or  reg_a, reg_b, imm8  is op8=0xc5 ; reg_a & reg_b ; imm8 {
-    reg_a = reg_b | imm8;
+    local res:4 = reg_b | imm8;
+    Cf = 0; Of = 0;
+    Sf = res s< 0; Zf = res == 0;
+    reg_a = res;
 }
 :xor reg_a, reg_b, imm8  is op8=0xc6 ; reg_a & reg_b ; imm8 {
-    reg_a = reg_b ^ imm8;
+    local res:4 = reg_b ^ imm8;
+    Cf = 0; Of = 0;
+    Sf = res s< 0; Zf = res == 0;
+    reg_a = res;
 }
 
 # Same family with 16-bit immediate (byte0 = 0xe4/0xe5/0xe6).
 :and reg_a, reg_b, imm16  is op8=0xe4 ; reg_a & reg_b ; imm16 {
-    reg_a = reg_b & imm16;
+    local res:4 = reg_b & imm16;
+    Cf = 0; Of = 0;
+    Sf = res s< 0; Zf = res == 0;
+    reg_a = res;
 }
 :or  reg_a, reg_b, imm16  is op8=0xe5 ; reg_a & reg_b ; imm16 {
-    reg_a = reg_b | imm16;
+    local res:4 = reg_b | imm16;
+    Cf = 0; Of = 0;
+    Sf = res s< 0; Zf = res == 0;
+    reg_a = res;
 }
 :xor reg_a, reg_b, imm16  is op8=0xe6 ; reg_a & reg_b ; imm16 {
-    reg_a = reg_b ^ imm16;
+    local res:4 = reg_b ^ imm16;
+    Cf = 0; Of = 0;
+    Sf = res s< 0; Zf = res == 0;
+    reg_a = res;
 }
 
 # Reg-reg variant (byte0 = 0xfd, subop4 in byte2 high nibble:
@@ -277,25 +295,43 @@ szSuf: "b32" is sz=2  { }
 # Encoding: byte0=0xfd, byte1 = reg_b<<4|reg_a, byte2 = subop4<<4 | 0.
 
 :and reg_a, reg_b  is op8=0xfd ; reg_a & reg_b ; subop_lo=0x4 & subop_hi=0x0 {
-    reg_a = reg_a & reg_b;
+    local res:4 = reg_a & reg_b;
+    Cf = 0; Of = 0;
+    Sf = res s< 0; Zf = res == 0;
+    reg_a = res;
 }
 :or  reg_a, reg_b  is op8=0xfd ; reg_a & reg_b ; subop_lo=0x5 & subop_hi=0x0 {
-    reg_a = reg_a | reg_b;
+    local res:4 = reg_a | reg_b;
+    Cf = 0; Of = 0;
+    Sf = res s< 0; Zf = res == 0;
+    reg_a = res;
 }
 :xor reg_a, reg_b  is op8=0xfd ; reg_a & reg_b ; subop_lo=0x6 & subop_hi=0x0 {
-    reg_a = reg_a ^ reg_b;
+    local res:4 = reg_a ^ reg_b;
+    Cf = 0; Of = 0;
+    Sf = res s< 0; Zf = res == 0;
+    reg_a = res;
 }
 
 # Three-register bitwise (byte0=0xff, byte2 subop_lo selects op):
 #   0x4 and  0x5 or  0x6 xor
 :and reg_c, reg_b, reg_a  is op8=0xff ; reg_b & reg_a ; reg_c & subop_lo=0x4 {
-    reg_c = reg_b & reg_a;
+    local res:4 = reg_b & reg_a;
+    Cf = 0; Of = 0;
+    Sf = res s< 0; Zf = res == 0;
+    reg_c = res;
 }
 :or  reg_c, reg_b, reg_a  is op8=0xff ; reg_b & reg_a ; reg_c & subop_lo=0x5 {
-    reg_c = reg_b | reg_a;
+    local res:4 = reg_b | reg_a;
+    Cf = 0; Of = 0;
+    Sf = res s< 0; Zf = res == 0;
+    reg_c = res;
 }
 :xor reg_c, reg_b, reg_a  is op8=0xff ; reg_b & reg_a ; reg_c & subop_lo=0x6 {
-    reg_c = reg_b ^ reg_a;
+    local res:4 = reg_b ^ reg_a;
+    Cf = 0; Of = 0;
+    Sf = res s< 0; Zf = res == 0;
+    reg_c = res;
 }
 
 # ----------------------------------------------------------------------------
@@ -733,24 +769,42 @@ szSuf: "b32" is sz=2  { }
 }
 
 :and reg_b, imm8    is op8=0xf0 ; reg_b & b1_lo=0x4 ; imm8 {
-    reg_b = reg_b & imm8;
+    local res:4 = reg_b & imm8;
+    Cf = 0; Of = 0;
+    Sf = res s< 0; Zf = res == 0;
+    reg_b = res;
 }
 :and reg_b, imm16   is op8=0xf1 ; reg_b & b1_lo=0x4 ; imm16 {
-    reg_b = reg_b & imm16;
+    local res:4 = reg_b & imm16;
+    Cf = 0; Of = 0;
+    Sf = res s< 0; Zf = res == 0;
+    reg_b = res;
 }
 
 :or  reg_b, imm8    is op8=0xf0 ; reg_b & b1_lo=0x5 ; imm8 {
-    reg_b = reg_b | imm8;
+    local res:4 = reg_b | imm8;
+    Cf = 0; Of = 0;
+    Sf = res s< 0; Zf = res == 0;
+    reg_b = res;
 }
 :or  reg_b, imm16   is op8=0xf1 ; reg_b & b1_lo=0x5 ; imm16 {
-    reg_b = reg_b | imm16;
+    local res:4 = reg_b | imm16;
+    Cf = 0; Of = 0;
+    Sf = res s< 0; Zf = res == 0;
+    reg_b = res;
 }
 
 :xor reg_b, imm8    is op8=0xf0 ; reg_b & b1_lo=0x6 ; imm8 {
-    reg_b = reg_b ^ imm8;
+    local res:4 = reg_b ^ imm8;
+    Cf = 0; Of = 0;
+    Sf = res s< 0; Zf = res == 0;
+    reg_b = res;
 }
 :xor reg_b, imm16   is op8=0xf1 ; reg_b & b1_lo=0x6 ; imm16 {
-    reg_b = reg_b ^ imm16;
+    local res:4 = reg_b ^ imm16;
+    Cf = 0; Of = 0;
+    Sf = res s< 0; Zf = res == 0;
+    reg_b = res;
 }
 
 # bset/bclr/btgl reg, imm — envydis 0x{9,a,b}f0 (imm8 only at mask 0xfff).
