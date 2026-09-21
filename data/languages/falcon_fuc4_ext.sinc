@@ -14,13 +14,13 @@
 # iowr [reg + imm8 << 2], reg  - byte0 = 0xd0 on fuc4 (0xf6 on fuc5)
 :iowr [reg_b, imm8], reg_a   is op8=0xd0 ; reg_a & reg_b ; imm8 {
     local addr:4 = reg_b + (imm8 << 2);
-    FalconIoWr(addr, reg_a);
+    *[io]:4 addr = reg_a;
 }
 
 # iowrs [reg + imm8 << 2], reg - byte0 = 0xd1 on fuc4 (0xf7 on fuc5)
 :iowrs [reg_b, imm8], reg_a  is op8=0xd1 ; reg_a & reg_b ; imm8 {
     local addr:4 = reg_b + (imm8 << 2);
-    FalconIoWrs(addr, reg_a);
+    *[io]:4 addr = reg_a;
 }
 
 # ----------------------------------------------------------------------------
