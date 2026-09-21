@@ -188,15 +188,6 @@ attach variables [ creg_a creg_b ] [
 # arithmetic - host-engine MMIO, on-die crypto coprocessor, DMA staging,
 # and other Falcon-specific side effects.
 # ----------------------------------------------------------------------------
-# The 0x33/0x73/0xb3 bit-test branch is UNDOCUMENTED: envytools' isa.rst
-# marks that opcode range ".. todo:: long call/branch" and branch.rst does not
-# describe it, so its exact predicate is not stated anywhere available.  The
-# ENCODING is known (envydis falcon.c rows 0x00000?33) and is implemented
-# exactly; the predicate is left as this pcodeop rather than invented.  It is
-# defined as "the condition under which the `e` form branches", which makes the
-# paired `ne` form its complement by construction.
-define pcodeop FalconBitCond;
-
 define pcodeop FalconIoRd;       # iord:  read engine MMIO at io[addr]
 define pcodeop FalconIoWr;       # iowr:  write engine MMIO at io[addr]
 define pcodeop FalconIoRds;      # iords: secure-mode iord
