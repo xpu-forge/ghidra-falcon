@@ -124,6 +124,35 @@ gradle buildExtension
 This produces `dist/ghidra_<version>_ghidra-falcon.zip`. Install via
 **File - Install Extensions** in Ghidra.
 
+### Emulation requires the jar, not just the languages
+
+`falcon.pspec` declares
+`ghidra.program.emulation.FalconEmulateInstructionStateModifier`. Ghidra
+resolves every CALLOTHER -- every SLEIGH `define pcodeop` -- through the
+instruction state modifier, so without one there is no `pcodeOpMap`, every
+pcodeop faults the emulator, and there is nowhere supported to install a
+behaviour for the ops that are device rather than CPU behaviour.
+
+The consequence for installation: **copying `data/languages` alone is no longer
+enough.** Ghidra will fail to construct an emulator with
+
+```
+Failed to instantiate ghidra.program.emulation.FalconEmulateInstructionStateModifier
+    for language Falcon:LE:32:fuc5
+```
+
+The extension zip contains both, so **File - Install Extensions** needs nothing
+extra. For a headless install, copy the jar as well:
+
+```bash
+FALCON=$GHIDRA_INSTALL_DIR/Ghidra/Processors/Falcon
+mkdir -p $FALCON/data/languages $FALCON/lib
+cp data/languages/* $FALCON/data/languages/
+cp build/libs/ghidra-falcon.jar $FALCON/lib/      # after `gradle buildExtension`
+```
+
+Disassembly alone -- no emulation -- works without the jar.
+
 ### Verify SLEIGH compilation
 
 ```bash
