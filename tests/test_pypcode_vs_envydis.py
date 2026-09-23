@@ -171,3 +171,72 @@ def test_no_mismatches_or_overclaims_across_opcode_space(ctx, tail):
             mismatches.append((hex(op), e_mn, g_mn))
     assert not mismatches, f"decode conflicts vs envydis: {mismatches}"
     assert not overclaims, f"decoded opcodes envydis rejects: {overclaims}"
+
+
+# ---------------------------------------------------------------------------
+# Both variants, and lengths as well as mnemonics.
+#
+# The sweep above compares mnemonics only and runs on fuc5 alone. Both gaps
+# were real: a wrong *length* desynchronises the instruction stream from that
+# point on, and fuc4 -- which shares every .sinc file with fuc5, so it inherits
+# every change made for fuc5 -- had never been differentially checked at all.
+# The first program ever executed on fuc4 drifted one byte at its fourth
+# instruction and ran garbage from there.
+# ---------------------------------------------------------------------------
+
+def _ctx_for(variant: str):
+    sla = LANGDIR / f"falcon_{variant}.sla"
+    if not sla.is_file():
+        pytest.skip(f"falcon_{variant}.sla not compiled")
+    dest = Path(pypcode.SPECFILES_DIR) / "Falcon" / "data" / "languages"
+    dest.mkdir(parents=True, exist_ok=True)
+    for pat in ("*.sla", "*.ldefs", "*.pspec", "*.cspec"):
+        for f in LANGDIR.glob(pat):
+            dest.joinpath(f.name).write_bytes(f.read_bytes())
+    return pypcode.Context(f"Falcon:LE:32:{variant}")
+
+
+@pytest.mark.parametrize("variant", ["fuc4", "fuc5"])
+@pytest.mark.parametrize("tail", [
+    bytes([0x00] * 5),
+    bytes([0x12, 0x34, 0x56, 0x78, 0x9A]),
+    bytes([0xFF] * 5),
+    bytes([0x17, 0x9F, 0x00, 0x04, 0x05]),
+])
+def test_decode_length_matches_envydis(variant, tail):
+    """A wrong length is worse than a wrong mnemonic: it desynchronises.
+
+    Everything after a mis-sized instruction is decoded from the wrong offset,
+    so one bad length turns the rest of the image into noise. The sweep that
+    checks only mnemonics cannot see it.
+    """
+    exe = _envydis()
+    ctx = _ctx_for(variant)
+    bad = []
+    for op in range(256):
+        data = bytes([op]) + tail
+        e_mn, e_len = envy_decode(exe, data, variant=variant)
+        g_mn, g_len = gh_decode(ctx, data)
+        if e_mn and g_mn and e_len != g_len:
+            bad.append((hex(op), e_mn, e_len, g_mn, g_len))
+    assert not bad, (
+        f"{variant}: length disagreements vs envydis "
+        f"(op, envydis mnem/len, ours mnem/len): {bad}")
+
+
+@pytest.mark.parametrize("tail", [
+    bytes([0x00] * 5),
+    bytes([0x17, 0x9F, 0x00, 0x04, 0x05]),
+    bytes([0xFF] * 5),
+])
+def test_fuc4_mnemonics_match_envydis(tail):
+    exe = _envydis()
+    ctx = _ctx_for("fuc4")
+    mismatches = []
+    for op in range(256):
+        data = bytes([op]) + tail
+        e_mn, _ = envy_decode(exe, data, variant="fuc4")
+        g_mn, _ = gh_decode(ctx, data)
+        if e_mn and g_mn and e_mn != g_mn:
+            mismatches.append((hex(op), e_mn, g_mn))
+    assert not mismatches, f"fuc4 decode conflicts vs envydis: {mismatches}"
