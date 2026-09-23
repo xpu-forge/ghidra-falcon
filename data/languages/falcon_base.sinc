@@ -211,15 +211,9 @@ define pcodeop FalconXcLd;       # xcld:  IMEM code DMA
 define pcodeop FalconXdWait;     # xdwait: wait for DMA queue drain
 define pcodeop FalconXdFence;    # xdfence: DMA memory fence
 define pcodeop FalconXcWait;     # xcwait: code DMA wait
-define pcodeop FalconSleep;      # sleep: low-power wait for interrupt/flag
 define pcodeop FalconHalt;       # exit/halt
-define pcodeop FalconTrap;       # bkpt / sw trap (strap index passed in)
-define pcodeop FalconIret;       # interrupt return
 define pcodeop FalconItlb;       # itlb (Falcon TLB invalidate-by-tag)
 define pcodeop FalconPtlb;       # ptlb
 define pcodeop FalconVtlb;       # vtlb
-define pcodeop FalconSetPred;    # setp: load predicate flag
 define pcodeop FalconSregUnknown;       # mov to an unassigned/unmodelled sreg
 define pcodeop FalconSregReadUnknown;   # mov from an unassigned/unmodelled sreg
-define pcodeop FalconBitTest;    # xbit: extract a bit from flags/reg
-define pcodeop FalconHswap;      # hswap: half-swap (byte/half-word swap)

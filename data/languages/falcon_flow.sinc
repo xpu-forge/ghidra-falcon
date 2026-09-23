@@ -138,16 +138,40 @@ Abs24Target: imm24  is imm24 { export *:4 imm24; }
 # ----------------------------------------------------------------------------
 # Enumerate strap=0..3 explicitly (byte1 = 0x08, 0x09, 0x0a, 0x0b).
 :trap 0  is op8=0xf8 ; b1_lo=0x8 & b1_hi=0x0 {
-    FalconTrap(0:1);
+    Ta = 1;
+    tstatus = inst_start | (0 << 20);
+    Is0 = Ie0; Is1 = Ie1;
+    Ie0 = 0;   Ie1 = 0;
+    sp = sp - 4;
+    *[dmem]:4 sp = inst_start;
+    call [tv];
 }
 :trap 1  is op8=0xf8 ; b1_lo=0x9 & b1_hi=0x0 {
-    FalconTrap(1:1);
+    Ta = 1;
+    tstatus = inst_start | (1 << 20);
+    Is0 = Ie0; Is1 = Ie1;
+    Ie0 = 0;   Ie1 = 0;
+    sp = sp - 4;
+    *[dmem]:4 sp = inst_start;
+    call [tv];
 }
 :trap 2  is op8=0xf8 ; b1_lo=0xa & b1_hi=0x0 {
-    FalconTrap(2:1);
+    Ta = 1;
+    tstatus = inst_start | (2 << 20);
+    Is0 = Ie0; Is1 = Ie1;
+    Ie0 = 0;   Ie1 = 0;
+    sp = sp - 4;
+    *[dmem]:4 sp = inst_start;
+    call [tv];
 }
 :trap 3  is op8=0xf8 ; b1_lo=0xb & b1_hi=0x0 {
-    FalconTrap(3:1);
+    Ta = 1;
+    tstatus = inst_start | (3 << 20);
+    Is0 = Ie0; Is1 = Ie1;
+    Ie0 = 0;   Ie1 = 0;
+    sp = sp - 4;
+    *[dmem]:4 sp = inst_start;
+    call [tv];
 }
 
 # ============================================================================
@@ -182,8 +206,14 @@ Abs24Target: imm24  is imm24 { export *:4 imm24; }
 # b1_hi=0x2.  The flag index lives in imm8.  Sleep is a halt-until-IRQ
 # delegated to a pcodeop because the actual gating logic involves the
 # engine wake-up MMIO.
+# sleep -- proc.rst: `if ($flags & 1 << FLAG) state = SLEEPING`. The core stops
+# fetching until an interrupt arrives and then continues at the next
+# instruction, so completing immediately gives the same PC sequence with cycles
+# burnt instead of skipped. That is the fleet's convention for ARM wfi/wfe, and
+# it is the reason this is an empty body rather than a pcodeop: a pcodeop is a
+# black box that *faults* an emulator, which is strictly worse than a hint the
+# architecture allows to complete at once.
 :sleep imm8  is op8=0xf4 ; b1_lo=0x8 & b1_hi=0x2 ; imm8 {
-    FalconSleep(imm8:1);
 }
 
 # add sp, imm - envydis 0x000030f4 mask 0x00003ffe.  byte1=0x30 → b1_lo=0x0,

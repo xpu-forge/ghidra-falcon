@@ -183,15 +183,6 @@ SregB: "tstatus" is reg_b=0xc { export tstatus; }
 
 # st [reg], reg — 2-byte F_FUC5P (envydis 0x00000020, mask 0x0000003f).
 # byte0=(sz<<6)|0x20, byte1=reg_b<<4|reg_a.  No imm/scale; address = reg_b.
-:st^szSuf [reg_b], reg_a  is op8=0x20 & szSuf ; reg_a & reg_b {
-    *[dmem]:1 reg_b = reg_a:1;
-}
-:st^szSuf [reg_b], reg_a  is op8=0x60 & szSuf ; reg_a & reg_b {
-    *[dmem]:2 reg_b = reg_a:2;
-}
-:st^szSuf [reg_b], reg_a  is op8=0xa0 & szSuf ; reg_a & reg_b {
-    *[dmem]:4 reg_b = reg_a;
-}
 
 # ld reg, [sp + imm]   - byte0=(sz<<6)|0x34, byte1 high = reg, byte2 = imm8.
 # envydis 0x00000034 mask 0x00000f3f.

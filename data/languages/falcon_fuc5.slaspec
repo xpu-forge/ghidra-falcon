@@ -16,4 +16,6 @@
 @include "falcon_flow.sinc"
 @include "falcon_io.sinc"
 @include "falcon_misc.sinc"
+@include "falcon_stack.sinc"
+@include "falcon_fuc5_ext.sinc"
 @include "falcon_crypt.sinc"

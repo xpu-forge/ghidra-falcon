@@ -1,0 +1,1523 @@
+# ============================================================================
+# mpush / mpop / mpopret / mpopadd / mpopaddret -- multi-register stack ops.
+#
+# UNDOCUMENTED. envytools has no .rst for these and envydis carries only the
+# encoding (falcon.c:613, 632-637) plus the comment "Display these in a better
+# way, perhaps?". The semantics below are *derived from shipped firmware*, not
+# cited, and the derivation is recorded here so it can be checked or overturned.
+#
+# Evidence that the operand is a COUNT, not a single register:
+#   GP102 FECS 0x1be1 opens `mpush $r8` and immediately writes r0, r1, r2 and
+#   r4, moving in its arguments from r10-r13. That is only safe if the mpush
+#   saved them; saving $r8 alone would destroy the caller's r0-r7.
+#
+# Evidence that the count is N and not N+1:
+#   That same function allocates no locals (no `add $sp`), yet reaches
+#   D[$sp+0x24] and D[$sp+0x28], and exits `mpopaddret $r8 0x8`. Its entry sp
+#   points at the return address the call pushed, with the caller's two pushed
+#   argument words just above. Pushing N=8 words puts D[$sp+0x24] and +0x28
+#   exactly on those two slots, and the epilogue's +0x8 reclaims them
+#   (callee cleanup). Pushing N+1=9 would put D[$sp+0x24] on the return
+#   address itself, and storing there would corrupt the return.
+#
+# So: `mpush $rN` pushes r0..r(N-1), lowest-numbered at the lowest address.
+# `mpush $r0` pushes nothing, which is what a leaf function wants.
+# The pops mirror it exactly.
+#
+# How to falsify: every return must land immediately after a call instruction.
+# A wrong count still balances sp -- both halves move by the same amount -- so
+# it will not crash; it returns to the wrong place or silently fails to restore
+# a register. The check is in halucinator's Falcon conformance tooling.
+# ============================================================================
+
+
+:mpush "$r0"  is op8=0xf9 ; reg_b=0x0 & b1_lo=0x2 {
+    # $r0: saves nothing
+}
+
+:mpush "$r1"  is op8=0xf9 ; reg_b=0x1 & b1_lo=0x2 {
+    sp = sp - 4;
+    *[dmem]:4 (sp + 0) = r0;
+}
+
+:mpush "$r2"  is op8=0xf9 ; reg_b=0x2 & b1_lo=0x2 {
+    sp = sp - 8;
+    *[dmem]:4 (sp + 0) = r0;
+    *[dmem]:4 (sp + 4) = r1;
+}
+
+:mpush "$r3"  is op8=0xf9 ; reg_b=0x3 & b1_lo=0x2 {
+    sp = sp - 12;
+    *[dmem]:4 (sp + 0) = r0;
+    *[dmem]:4 (sp + 4) = r1;
+    *[dmem]:4 (sp + 8) = r2;
+}
+
+:mpush "$r4"  is op8=0xf9 ; reg_b=0x4 & b1_lo=0x2 {
+    sp = sp - 16;
+    *[dmem]:4 (sp + 0) = r0;
+    *[dmem]:4 (sp + 4) = r1;
+    *[dmem]:4 (sp + 8) = r2;
+    *[dmem]:4 (sp + 12) = r3;
+}
+
+:mpush "$r5"  is op8=0xf9 ; reg_b=0x5 & b1_lo=0x2 {
+    sp = sp - 20;
+    *[dmem]:4 (sp + 0) = r0;
+    *[dmem]:4 (sp + 4) = r1;
+    *[dmem]:4 (sp + 8) = r2;
+    *[dmem]:4 (sp + 12) = r3;
+    *[dmem]:4 (sp + 16) = r4;
+}
+
+:mpush "$r6"  is op8=0xf9 ; reg_b=0x6 & b1_lo=0x2 {
+    sp = sp - 24;
+    *[dmem]:4 (sp + 0) = r0;
+    *[dmem]:4 (sp + 4) = r1;
+    *[dmem]:4 (sp + 8) = r2;
+    *[dmem]:4 (sp + 12) = r3;
+    *[dmem]:4 (sp + 16) = r4;
+    *[dmem]:4 (sp + 20) = r5;
+}
+
+:mpush "$r7"  is op8=0xf9 ; reg_b=0x7 & b1_lo=0x2 {
+    sp = sp - 28;
+    *[dmem]:4 (sp + 0) = r0;
+    *[dmem]:4 (sp + 4) = r1;
+    *[dmem]:4 (sp + 8) = r2;
+    *[dmem]:4 (sp + 12) = r3;
+    *[dmem]:4 (sp + 16) = r4;
+    *[dmem]:4 (sp + 20) = r5;
+    *[dmem]:4 (sp + 24) = r6;
+}
+
+:mpush "$r8"  is op8=0xf9 ; reg_b=0x8 & b1_lo=0x2 {
+    sp = sp - 32;
+    *[dmem]:4 (sp + 0) = r0;
+    *[dmem]:4 (sp + 4) = r1;
+    *[dmem]:4 (sp + 8) = r2;
+    *[dmem]:4 (sp + 12) = r3;
+    *[dmem]:4 (sp + 16) = r4;
+    *[dmem]:4 (sp + 20) = r5;
+    *[dmem]:4 (sp + 24) = r6;
+    *[dmem]:4 (sp + 28) = r7;
+}
+
+:mpush "$r9"  is op8=0xf9 ; reg_b=0x9 & b1_lo=0x2 {
+    sp = sp - 36;
+    *[dmem]:4 (sp + 0) = r0;
+    *[dmem]:4 (sp + 4) = r1;
+    *[dmem]:4 (sp + 8) = r2;
+    *[dmem]:4 (sp + 12) = r3;
+    *[dmem]:4 (sp + 16) = r4;
+    *[dmem]:4 (sp + 20) = r5;
+    *[dmem]:4 (sp + 24) = r6;
+    *[dmem]:4 (sp + 28) = r7;
+    *[dmem]:4 (sp + 32) = r8;
+}
+
+:mpush "$r10"  is op8=0xf9 ; reg_b=0xa & b1_lo=0x2 {
+    sp = sp - 40;
+    *[dmem]:4 (sp + 0) = r0;
+    *[dmem]:4 (sp + 4) = r1;
+    *[dmem]:4 (sp + 8) = r2;
+    *[dmem]:4 (sp + 12) = r3;
+    *[dmem]:4 (sp + 16) = r4;
+    *[dmem]:4 (sp + 20) = r5;
+    *[dmem]:4 (sp + 24) = r6;
+    *[dmem]:4 (sp + 28) = r7;
+    *[dmem]:4 (sp + 32) = r8;
+    *[dmem]:4 (sp + 36) = r9;
+}
+
+:mpush "$r11"  is op8=0xf9 ; reg_b=0xb & b1_lo=0x2 {
+    sp = sp - 44;
+    *[dmem]:4 (sp + 0) = r0;
+    *[dmem]:4 (sp + 4) = r1;
+    *[dmem]:4 (sp + 8) = r2;
+    *[dmem]:4 (sp + 12) = r3;
+    *[dmem]:4 (sp + 16) = r4;
+    *[dmem]:4 (sp + 20) = r5;
+    *[dmem]:4 (sp + 24) = r6;
+    *[dmem]:4 (sp + 28) = r7;
+    *[dmem]:4 (sp + 32) = r8;
+    *[dmem]:4 (sp + 36) = r9;
+    *[dmem]:4 (sp + 40) = r10;
+}
+
+:mpush "$r12"  is op8=0xf9 ; reg_b=0xc & b1_lo=0x2 {
+    sp = sp - 48;
+    *[dmem]:4 (sp + 0) = r0;
+    *[dmem]:4 (sp + 4) = r1;
+    *[dmem]:4 (sp + 8) = r2;
+    *[dmem]:4 (sp + 12) = r3;
+    *[dmem]:4 (sp + 16) = r4;
+    *[dmem]:4 (sp + 20) = r5;
+    *[dmem]:4 (sp + 24) = r6;
+    *[dmem]:4 (sp + 28) = r7;
+    *[dmem]:4 (sp + 32) = r8;
+    *[dmem]:4 (sp + 36) = r9;
+    *[dmem]:4 (sp + 40) = r10;
+    *[dmem]:4 (sp + 44) = r11;
+}
+
+:mpush "$r13"  is op8=0xf9 ; reg_b=0xd & b1_lo=0x2 {
+    sp = sp - 52;
+    *[dmem]:4 (sp + 0) = r0;
+    *[dmem]:4 (sp + 4) = r1;
+    *[dmem]:4 (sp + 8) = r2;
+    *[dmem]:4 (sp + 12) = r3;
+    *[dmem]:4 (sp + 16) = r4;
+    *[dmem]:4 (sp + 20) = r5;
+    *[dmem]:4 (sp + 24) = r6;
+    *[dmem]:4 (sp + 28) = r7;
+    *[dmem]:4 (sp + 32) = r8;
+    *[dmem]:4 (sp + 36) = r9;
+    *[dmem]:4 (sp + 40) = r10;
+    *[dmem]:4 (sp + 44) = r11;
+    *[dmem]:4 (sp + 48) = r12;
+}
+
+:mpush "$r14"  is op8=0xf9 ; reg_b=0xe & b1_lo=0x2 {
+    sp = sp - 56;
+    *[dmem]:4 (sp + 0) = r0;
+    *[dmem]:4 (sp + 4) = r1;
+    *[dmem]:4 (sp + 8) = r2;
+    *[dmem]:4 (sp + 12) = r3;
+    *[dmem]:4 (sp + 16) = r4;
+    *[dmem]:4 (sp + 20) = r5;
+    *[dmem]:4 (sp + 24) = r6;
+    *[dmem]:4 (sp + 28) = r7;
+    *[dmem]:4 (sp + 32) = r8;
+    *[dmem]:4 (sp + 36) = r9;
+    *[dmem]:4 (sp + 40) = r10;
+    *[dmem]:4 (sp + 44) = r11;
+    *[dmem]:4 (sp + 48) = r12;
+    *[dmem]:4 (sp + 52) = r13;
+}
+
+:mpush "$r15"  is op8=0xf9 ; reg_b=0xf & b1_lo=0x2 {
+    sp = sp - 60;
+    *[dmem]:4 (sp + 0) = r0;
+    *[dmem]:4 (sp + 4) = r1;
+    *[dmem]:4 (sp + 8) = r2;
+    *[dmem]:4 (sp + 12) = r3;
+    *[dmem]:4 (sp + 16) = r4;
+    *[dmem]:4 (sp + 20) = r5;
+    *[dmem]:4 (sp + 24) = r6;
+    *[dmem]:4 (sp + 28) = r7;
+    *[dmem]:4 (sp + 32) = r8;
+    *[dmem]:4 (sp + 36) = r9;
+    *[dmem]:4 (sp + 40) = r10;
+    *[dmem]:4 (sp + 44) = r11;
+    *[dmem]:4 (sp + 48) = r12;
+    *[dmem]:4 (sp + 52) = r13;
+    *[dmem]:4 (sp + 56) = r14;
+}
+
+:mpop "$r0"  is op8=0xfb ; reg_b=0x0 & b1_lo=0x0 {
+    # $r0: restores nothing
+}
+
+:mpop "$r1"  is op8=0xfb ; reg_b=0x1 & b1_lo=0x0 {
+    r0 = *[dmem]:4 (sp + 0);
+    sp = sp + 4;
+}
+
+:mpop "$r2"  is op8=0xfb ; reg_b=0x2 & b1_lo=0x0 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    sp = sp + 8;
+}
+
+:mpop "$r3"  is op8=0xfb ; reg_b=0x3 & b1_lo=0x0 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    sp = sp + 12;
+}
+
+:mpop "$r4"  is op8=0xfb ; reg_b=0x4 & b1_lo=0x0 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    sp = sp + 16;
+}
+
+:mpop "$r5"  is op8=0xfb ; reg_b=0x5 & b1_lo=0x0 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    sp = sp + 20;
+}
+
+:mpop "$r6"  is op8=0xfb ; reg_b=0x6 & b1_lo=0x0 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    sp = sp + 24;
+}
+
+:mpop "$r7"  is op8=0xfb ; reg_b=0x7 & b1_lo=0x0 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    sp = sp + 28;
+}
+
+:mpop "$r8"  is op8=0xfb ; reg_b=0x8 & b1_lo=0x0 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    sp = sp + 32;
+}
+
+:mpop "$r9"  is op8=0xfb ; reg_b=0x9 & b1_lo=0x0 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    sp = sp + 36;
+}
+
+:mpop "$r10"  is op8=0xfb ; reg_b=0xa & b1_lo=0x0 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    sp = sp + 40;
+}
+
+:mpop "$r11"  is op8=0xfb ; reg_b=0xb & b1_lo=0x0 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    sp = sp + 44;
+}
+
+:mpop "$r12"  is op8=0xfb ; reg_b=0xc & b1_lo=0x0 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    sp = sp + 48;
+}
+
+:mpop "$r13"  is op8=0xfb ; reg_b=0xd & b1_lo=0x0 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    r12 = *[dmem]:4 (sp + 48);
+    sp = sp + 52;
+}
+
+:mpop "$r14"  is op8=0xfb ; reg_b=0xe & b1_lo=0x0 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    r12 = *[dmem]:4 (sp + 48);
+    r13 = *[dmem]:4 (sp + 52);
+    sp = sp + 56;
+}
+
+:mpop "$r15"  is op8=0xfb ; reg_b=0xf & b1_lo=0x0 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    r12 = *[dmem]:4 (sp + 48);
+    r13 = *[dmem]:4 (sp + 52);
+    r14 = *[dmem]:4 (sp + 56);
+    sp = sp + 60;
+}
+
+:mpopret "$r0"  is op8=0xfb ; reg_b=0x0 & b1_lo=0x1 {
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopret "$r1"  is op8=0xfb ; reg_b=0x1 & b1_lo=0x1 {
+    r0 = *[dmem]:4 (sp + 0);
+    sp = sp + 4;
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopret "$r2"  is op8=0xfb ; reg_b=0x2 & b1_lo=0x1 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    sp = sp + 8;
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopret "$r3"  is op8=0xfb ; reg_b=0x3 & b1_lo=0x1 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    sp = sp + 12;
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopret "$r4"  is op8=0xfb ; reg_b=0x4 & b1_lo=0x1 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    sp = sp + 16;
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopret "$r5"  is op8=0xfb ; reg_b=0x5 & b1_lo=0x1 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    sp = sp + 20;
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopret "$r6"  is op8=0xfb ; reg_b=0x6 & b1_lo=0x1 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    sp = sp + 24;
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopret "$r7"  is op8=0xfb ; reg_b=0x7 & b1_lo=0x1 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    sp = sp + 28;
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopret "$r8"  is op8=0xfb ; reg_b=0x8 & b1_lo=0x1 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    sp = sp + 32;
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopret "$r9"  is op8=0xfb ; reg_b=0x9 & b1_lo=0x1 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    sp = sp + 36;
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopret "$r10"  is op8=0xfb ; reg_b=0xa & b1_lo=0x1 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    sp = sp + 40;
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopret "$r11"  is op8=0xfb ; reg_b=0xb & b1_lo=0x1 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    sp = sp + 44;
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopret "$r12"  is op8=0xfb ; reg_b=0xc & b1_lo=0x1 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    sp = sp + 48;
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopret "$r13"  is op8=0xfb ; reg_b=0xd & b1_lo=0x1 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    r12 = *[dmem]:4 (sp + 48);
+    sp = sp + 52;
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopret "$r14"  is op8=0xfb ; reg_b=0xe & b1_lo=0x1 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    r12 = *[dmem]:4 (sp + 48);
+    r13 = *[dmem]:4 (sp + 52);
+    sp = sp + 56;
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopret "$r15"  is op8=0xfb ; reg_b=0xf & b1_lo=0x1 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    r12 = *[dmem]:4 (sp + 48);
+    r13 = *[dmem]:4 (sp + 52);
+    r14 = *[dmem]:4 (sp + 56);
+    sp = sp + 60;
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopadd "$r0", simm16  is op8=0xfb ; reg_b=0x0 & b1_lo=0x2 ; simm16 {
+    sp = sp + sext(simm16:2);
+}
+
+:mpopadd "$r1", simm16  is op8=0xfb ; reg_b=0x1 & b1_lo=0x2 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    sp = sp + 4;
+    sp = sp + sext(simm16:2);
+}
+
+:mpopadd "$r2", simm16  is op8=0xfb ; reg_b=0x2 & b1_lo=0x2 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    sp = sp + 8;
+    sp = sp + sext(simm16:2);
+}
+
+:mpopadd "$r3", simm16  is op8=0xfb ; reg_b=0x3 & b1_lo=0x2 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    sp = sp + 12;
+    sp = sp + sext(simm16:2);
+}
+
+:mpopadd "$r4", simm16  is op8=0xfb ; reg_b=0x4 & b1_lo=0x2 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    sp = sp + 16;
+    sp = sp + sext(simm16:2);
+}
+
+:mpopadd "$r5", simm16  is op8=0xfb ; reg_b=0x5 & b1_lo=0x2 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    sp = sp + 20;
+    sp = sp + sext(simm16:2);
+}
+
+:mpopadd "$r6", simm16  is op8=0xfb ; reg_b=0x6 & b1_lo=0x2 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    sp = sp + 24;
+    sp = sp + sext(simm16:2);
+}
+
+:mpopadd "$r7", simm16  is op8=0xfb ; reg_b=0x7 & b1_lo=0x2 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    sp = sp + 28;
+    sp = sp + sext(simm16:2);
+}
+
+:mpopadd "$r8", simm16  is op8=0xfb ; reg_b=0x8 & b1_lo=0x2 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    sp = sp + 32;
+    sp = sp + sext(simm16:2);
+}
+
+:mpopadd "$r9", simm16  is op8=0xfb ; reg_b=0x9 & b1_lo=0x2 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    sp = sp + 36;
+    sp = sp + sext(simm16:2);
+}
+
+:mpopadd "$r10", simm16  is op8=0xfb ; reg_b=0xa & b1_lo=0x2 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    sp = sp + 40;
+    sp = sp + sext(simm16:2);
+}
+
+:mpopadd "$r11", simm16  is op8=0xfb ; reg_b=0xb & b1_lo=0x2 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    sp = sp + 44;
+    sp = sp + sext(simm16:2);
+}
+
+:mpopadd "$r12", simm16  is op8=0xfb ; reg_b=0xc & b1_lo=0x2 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    sp = sp + 48;
+    sp = sp + sext(simm16:2);
+}
+
+:mpopadd "$r13", simm16  is op8=0xfb ; reg_b=0xd & b1_lo=0x2 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    r12 = *[dmem]:4 (sp + 48);
+    sp = sp + 52;
+    sp = sp + sext(simm16:2);
+}
+
+:mpopadd "$r14", simm16  is op8=0xfb ; reg_b=0xe & b1_lo=0x2 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    r12 = *[dmem]:4 (sp + 48);
+    r13 = *[dmem]:4 (sp + 52);
+    sp = sp + 56;
+    sp = sp + sext(simm16:2);
+}
+
+:mpopadd "$r15", simm16  is op8=0xfb ; reg_b=0xf & b1_lo=0x2 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    r12 = *[dmem]:4 (sp + 48);
+    r13 = *[dmem]:4 (sp + 52);
+    r14 = *[dmem]:4 (sp + 56);
+    sp = sp + 60;
+    sp = sp + sext(simm16:2);
+}
+
+:mpopaddret "$r0", simm16  is op8=0xfb ; reg_b=0x0 & b1_lo=0x3 ; simm16 {
+    sp = sp + sext(simm16:2);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r1", simm16  is op8=0xfb ; reg_b=0x1 & b1_lo=0x3 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    sp = sp + 4;
+    sp = sp + sext(simm16:2);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r2", simm16  is op8=0xfb ; reg_b=0x2 & b1_lo=0x3 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    sp = sp + 8;
+    sp = sp + sext(simm16:2);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r3", simm16  is op8=0xfb ; reg_b=0x3 & b1_lo=0x3 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    sp = sp + 12;
+    sp = sp + sext(simm16:2);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r4", simm16  is op8=0xfb ; reg_b=0x4 & b1_lo=0x3 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    sp = sp + 16;
+    sp = sp + sext(simm16:2);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r5", simm16  is op8=0xfb ; reg_b=0x5 & b1_lo=0x3 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    sp = sp + 20;
+    sp = sp + sext(simm16:2);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r6", simm16  is op8=0xfb ; reg_b=0x6 & b1_lo=0x3 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    sp = sp + 24;
+    sp = sp + sext(simm16:2);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r7", simm16  is op8=0xfb ; reg_b=0x7 & b1_lo=0x3 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    sp = sp + 28;
+    sp = sp + sext(simm16:2);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r8", simm16  is op8=0xfb ; reg_b=0x8 & b1_lo=0x3 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    sp = sp + 32;
+    sp = sp + sext(simm16:2);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r9", simm16  is op8=0xfb ; reg_b=0x9 & b1_lo=0x3 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    sp = sp + 36;
+    sp = sp + sext(simm16:2);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r10", simm16  is op8=0xfb ; reg_b=0xa & b1_lo=0x3 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    sp = sp + 40;
+    sp = sp + sext(simm16:2);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r11", simm16  is op8=0xfb ; reg_b=0xb & b1_lo=0x3 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    sp = sp + 44;
+    sp = sp + sext(simm16:2);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r12", simm16  is op8=0xfb ; reg_b=0xc & b1_lo=0x3 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    sp = sp + 48;
+    sp = sp + sext(simm16:2);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r13", simm16  is op8=0xfb ; reg_b=0xd & b1_lo=0x3 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    r12 = *[dmem]:4 (sp + 48);
+    sp = sp + 52;
+    sp = sp + sext(simm16:2);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r14", simm16  is op8=0xfb ; reg_b=0xe & b1_lo=0x3 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    r12 = *[dmem]:4 (sp + 48);
+    r13 = *[dmem]:4 (sp + 52);
+    sp = sp + 56;
+    sp = sp + sext(simm16:2);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r15", simm16  is op8=0xfb ; reg_b=0xf & b1_lo=0x3 ; simm16 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    r12 = *[dmem]:4 (sp + 48);
+    r13 = *[dmem]:4 (sp + 52);
+    r14 = *[dmem]:4 (sp + 56);
+    sp = sp + 60;
+    sp = sp + sext(simm16:2);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopadd "$r0", simm8  is op8=0xfb ; reg_b=0x0 & b1_lo=0x4 ; simm8 {
+    sp = sp + sext(simm8:1);
+}
+
+:mpopadd "$r1", simm8  is op8=0xfb ; reg_b=0x1 & b1_lo=0x4 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    sp = sp + 4;
+    sp = sp + sext(simm8:1);
+}
+
+:mpopadd "$r2", simm8  is op8=0xfb ; reg_b=0x2 & b1_lo=0x4 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    sp = sp + 8;
+    sp = sp + sext(simm8:1);
+}
+
+:mpopadd "$r3", simm8  is op8=0xfb ; reg_b=0x3 & b1_lo=0x4 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    sp = sp + 12;
+    sp = sp + sext(simm8:1);
+}
+
+:mpopadd "$r4", simm8  is op8=0xfb ; reg_b=0x4 & b1_lo=0x4 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    sp = sp + 16;
+    sp = sp + sext(simm8:1);
+}
+
+:mpopadd "$r5", simm8  is op8=0xfb ; reg_b=0x5 & b1_lo=0x4 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    sp = sp + 20;
+    sp = sp + sext(simm8:1);
+}
+
+:mpopadd "$r6", simm8  is op8=0xfb ; reg_b=0x6 & b1_lo=0x4 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    sp = sp + 24;
+    sp = sp + sext(simm8:1);
+}
+
+:mpopadd "$r7", simm8  is op8=0xfb ; reg_b=0x7 & b1_lo=0x4 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    sp = sp + 28;
+    sp = sp + sext(simm8:1);
+}
+
+:mpopadd "$r8", simm8  is op8=0xfb ; reg_b=0x8 & b1_lo=0x4 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    sp = sp + 32;
+    sp = sp + sext(simm8:1);
+}
+
+:mpopadd "$r9", simm8  is op8=0xfb ; reg_b=0x9 & b1_lo=0x4 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    sp = sp + 36;
+    sp = sp + sext(simm8:1);
+}
+
+:mpopadd "$r10", simm8  is op8=0xfb ; reg_b=0xa & b1_lo=0x4 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    sp = sp + 40;
+    sp = sp + sext(simm8:1);
+}
+
+:mpopadd "$r11", simm8  is op8=0xfb ; reg_b=0xb & b1_lo=0x4 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    sp = sp + 44;
+    sp = sp + sext(simm8:1);
+}
+
+:mpopadd "$r12", simm8  is op8=0xfb ; reg_b=0xc & b1_lo=0x4 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    sp = sp + 48;
+    sp = sp + sext(simm8:1);
+}
+
+:mpopadd "$r13", simm8  is op8=0xfb ; reg_b=0xd & b1_lo=0x4 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    r12 = *[dmem]:4 (sp + 48);
+    sp = sp + 52;
+    sp = sp + sext(simm8:1);
+}
+
+:mpopadd "$r14", simm8  is op8=0xfb ; reg_b=0xe & b1_lo=0x4 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    r12 = *[dmem]:4 (sp + 48);
+    r13 = *[dmem]:4 (sp + 52);
+    sp = sp + 56;
+    sp = sp + sext(simm8:1);
+}
+
+:mpopadd "$r15", simm8  is op8=0xfb ; reg_b=0xf & b1_lo=0x4 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    r12 = *[dmem]:4 (sp + 48);
+    r13 = *[dmem]:4 (sp + 52);
+    r14 = *[dmem]:4 (sp + 56);
+    sp = sp + 60;
+    sp = sp + sext(simm8:1);
+}
+
+:mpopaddret "$r0", simm8  is op8=0xfb ; reg_b=0x0 & b1_lo=0x5 ; simm8 {
+    sp = sp + sext(simm8:1);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r1", simm8  is op8=0xfb ; reg_b=0x1 & b1_lo=0x5 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    sp = sp + 4;
+    sp = sp + sext(simm8:1);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r2", simm8  is op8=0xfb ; reg_b=0x2 & b1_lo=0x5 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    sp = sp + 8;
+    sp = sp + sext(simm8:1);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r3", simm8  is op8=0xfb ; reg_b=0x3 & b1_lo=0x5 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    sp = sp + 12;
+    sp = sp + sext(simm8:1);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r4", simm8  is op8=0xfb ; reg_b=0x4 & b1_lo=0x5 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    sp = sp + 16;
+    sp = sp + sext(simm8:1);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r5", simm8  is op8=0xfb ; reg_b=0x5 & b1_lo=0x5 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    sp = sp + 20;
+    sp = sp + sext(simm8:1);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r6", simm8  is op8=0xfb ; reg_b=0x6 & b1_lo=0x5 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    sp = sp + 24;
+    sp = sp + sext(simm8:1);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r7", simm8  is op8=0xfb ; reg_b=0x7 & b1_lo=0x5 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    sp = sp + 28;
+    sp = sp + sext(simm8:1);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r8", simm8  is op8=0xfb ; reg_b=0x8 & b1_lo=0x5 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    sp = sp + 32;
+    sp = sp + sext(simm8:1);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r9", simm8  is op8=0xfb ; reg_b=0x9 & b1_lo=0x5 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    sp = sp + 36;
+    sp = sp + sext(simm8:1);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r10", simm8  is op8=0xfb ; reg_b=0xa & b1_lo=0x5 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    sp = sp + 40;
+    sp = sp + sext(simm8:1);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r11", simm8  is op8=0xfb ; reg_b=0xb & b1_lo=0x5 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    sp = sp + 44;
+    sp = sp + sext(simm8:1);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r12", simm8  is op8=0xfb ; reg_b=0xc & b1_lo=0x5 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    sp = sp + 48;
+    sp = sp + sext(simm8:1);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r13", simm8  is op8=0xfb ; reg_b=0xd & b1_lo=0x5 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    r12 = *[dmem]:4 (sp + 48);
+    sp = sp + 52;
+    sp = sp + sext(simm8:1);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r14", simm8  is op8=0xfb ; reg_b=0xe & b1_lo=0x5 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    r12 = *[dmem]:4 (sp + 48);
+    r13 = *[dmem]:4 (sp + 52);
+    sp = sp + 56;
+    sp = sp + sext(simm8:1);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}
+
+:mpopaddret "$r15", simm8  is op8=0xfb ; reg_b=0xf & b1_lo=0x5 ; simm8 {
+    r0 = *[dmem]:4 (sp + 0);
+    r1 = *[dmem]:4 (sp + 4);
+    r2 = *[dmem]:4 (sp + 8);
+    r3 = *[dmem]:4 (sp + 12);
+    r4 = *[dmem]:4 (sp + 16);
+    r5 = *[dmem]:4 (sp + 20);
+    r6 = *[dmem]:4 (sp + 24);
+    r7 = *[dmem]:4 (sp + 28);
+    r8 = *[dmem]:4 (sp + 32);
+    r9 = *[dmem]:4 (sp + 36);
+    r10 = *[dmem]:4 (sp + 40);
+    r11 = *[dmem]:4 (sp + 44);
+    r12 = *[dmem]:4 (sp + 48);
+    r13 = *[dmem]:4 (sp + 52);
+    r14 = *[dmem]:4 (sp + 56);
+    sp = sp + 60;
+    sp = sp + sext(simm8:1);
+    local target:4 = *[dmem]:4 sp;
+    sp = sp + 4;
+    return [target];
+}

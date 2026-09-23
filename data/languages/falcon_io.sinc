@@ -87,7 +87,8 @@
     FalconXdSt(reg_b, reg_a);
 }
 :setp reg_b, reg_a     is op8=0xfa ; reg_b & reg_a ; subop_lo=0x8 & subop_hi=0x0 {
-    FalconSetPred(reg_b, reg_a);
+    local bit:4 = reg_a & 0x1f;
+    flags = (flags & ~(1 << bit)) | ((reg_b & 1) << bit);
 }
 
 # ----------------------------------------------------------------------------

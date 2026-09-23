@@ -102,3 +102,88 @@
     Cf = (reg_b < reg_a);
     Of = sborrow(reg_b, reg_a);
 }
+
+# ----------------------------------------------------------------------------
+# mov reg, imm -- the F_FUCOLD form (envydis falcon.c:533).
+#
+#   { 0x000007f0, 0x00000ffe, T(ol0), N("mov"), REG1, T(is), .fmask = F_FUCOLD }
+#
+# The 0xffe mask leaves bit 0 of byte0 free, so the row covers byte0 = 0xf0
+# (imm8, sign-extended) and 0xf1 (imm16, sign-extended) alike, and it precedes
+# the `movw` row so it wins for both.
+#
+# fuc5 does not have this: it loads immediates through the shorter 0x00/0x40/
+# 0x80/0xd0 forms instead. That difference is why the fuc4 language could not
+# decode the first instruction of a program built with `envyas -V fuc4` --
+# `mov $r0 0x1000` is `f1 07 00 10` on fuc4 and `40 00 10` on fuc5. fuc4 had
+# never been executed, only compiled, so nothing had noticed.
+# ----------------------------------------------------------------------------
+:mov reg_b, simm8   is op8=0xf0 ; reg_b & b1_lo=0x7 ; simm8 {
+    reg_b = sext(simm8:1);
+}
+:mov reg_b, simm16  is op8=0xf1 ; reg_b & b1_lo=0x7 ; simm16 {
+    reg_b = sext(simm16:2);
+}
+
+
+# ----------------------------------------------------------------------------
+# The sized class, fuc4 flavour (envydis falcon.c:355 and 374, F_FUCOLD).
+#
+#   { 0x00000000, 0x3f, OP3B, N("st"),  T(sz), T(datari), REG2 }
+#   { 0x00000020, 0x3f, OP4B, N("add"), T(sz), REG2, REG1, IMM16 }
+#
+# fuc5 puts `mov REG0, FIMM` on 0x00/0x40/0x80 and a 2-byte `st` on
+# 0x20/0x60/0xa0; those now live in falcon_fuc5_ext.sinc.
+# ----------------------------------------------------------------------------
+:st^szSuf [reg_b, imm8], reg_a  is op8=0x00 & szSuf ; reg_a & reg_b ; imm8 {
+    local addr:4 = reg_b + (imm8 << 0);
+    *[dmem]:1 addr = reg_a:1;
+}
+:st^szSuf [reg_b, imm8], reg_a  is op8=0x40 & szSuf ; reg_a & reg_b ; imm8 {
+    local addr:4 = reg_b + (imm8 << 1);
+    *[dmem]:2 addr = reg_a:2;
+}
+:st^szSuf [reg_b, imm8], reg_a  is op8=0x80 & szSuf ; reg_a & reg_b ; imm8 {
+    local addr:4 = reg_b + (imm8 << 2);
+    *[dmem]:4 addr = reg_a:4;
+}
+
+:add^szSuf reg_a, reg_b, imm16  is op8=0x20 & szSuf ; reg_a & reg_b ; imm16 {
+    reg_a = reg_b + imm16;
+}
+:add^szSuf reg_a, reg_b, imm16  is op8=0x60 & szSuf ; reg_a & reg_b ; imm16 {
+    reg_a = reg_b + imm16;
+}
+:add^szSuf reg_a, reg_b, imm16  is op8=0xa0 & szSuf ; reg_a & reg_b ; imm16 {
+    reg_a = reg_b + imm16;
+}
+
+
+# ----------------------------------------------------------------------------
+# st at 0x38/0x78/0xb8, fuc4 (envydis falcon.c:422-423, F_FUCOLD).
+#
+#   subop 0: { ..., OP3B, N("st"), T(sz), DATAR, REG2 }
+#   subop 1: { ..., OP3B, N("st"), T(sz), T(dataspr), REG1 }
+#
+# fuc5 uses the same byte0 for a 5-byte add/adc/sub/sbb with an imm16, now in
+# falcon_fuc5_ext.sinc. Two different lengths on one opcode is precisely the
+# case a mnemonic-only differential cannot see.
+# ----------------------------------------------------------------------------
+:st^szSuf [reg_b], reg_a  is op8=0x38 & szSuf ; reg_a & reg_b ; subop_lo=0x0 & subop_hi=0x0 {
+    *[dmem]:1 reg_b = reg_a:1;
+}
+:st^szSuf [reg_b], reg_a  is op8=0x78 & szSuf ; reg_a & reg_b ; subop_lo=0x0 & subop_hi=0x0 {
+    *[dmem]:2 reg_b = reg_a:2;
+}
+:st^szSuf [reg_b], reg_a  is op8=0xb8 & szSuf ; reg_a & reg_b ; subop_lo=0x0 & subop_hi=0x0 {
+    *[dmem]:4 reg_b = reg_a:4;
+}
+:st^szSuf ["sp", reg_a], reg_b  is op8=0x38 & szSuf ; reg_b & reg_a ; subop_lo=0x1 & subop_hi=0x0 {
+    *[dmem]:1 (sp + reg_a) = reg_b:1;
+}
+:st^szSuf ["sp", reg_a], reg_b  is op8=0x78 & szSuf ; reg_b & reg_a ; subop_lo=0x1 & subop_hi=0x0 {
+    *[dmem]:2 (sp + reg_a) = reg_b:2;
+}
+:st^szSuf ["sp", reg_a], reg_b  is op8=0xb8 & szSuf ; reg_b & reg_a ; subop_lo=0x1 & subop_hi=0x0 {
+    *[dmem]:4 (sp + reg_a) = reg_b:4;
+}

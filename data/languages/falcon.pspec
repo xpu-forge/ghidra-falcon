@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <processor_spec>
 
+  <properties>
+    <!-- Without this, Falcon has no instruction state modifier, so Ghidra has
+         no pcodeOpMap and EVERY `define pcodeop` faults the emulator with no
+         supported place to install a behaviour. See the class javadoc for what
+         it does and does not model. -->
+    <property key="emulateInstructionStateModifierClass"
+              value="ghidra.program.emulation.FalconEmulateInstructionStateModifier"/>
+  </properties>
+
   <programcounter register="pc"/>
 
   <context_data>
