@@ -90,17 +90,85 @@
 }
 
 # ----------------------------------------------------------------------------
-# mov reg, sreg / mov sreg, reg  - 3-byte family at byte0=0xfe.
-# byte2 subop_lo selects direction: 0=write SREG, 1=read SREG.
-# byte1 = reg_b<<4|reg_a (envytools REG1 in high, REG2 in low).  Without
-# modelling every named SREG slot we surface both as a register move and
-# leave the sreg index visible via reg_b.
+# mov sreg, reg / mov reg, sreg  - 3-byte family at byte0=0xfe.
+# byte2 subop_lo selects direction: 0 = write SREG, 1 = read SREG.
+# byte1 = reg_b<<4|reg_a (envytools REG1 in the high nibble, REG2 in the low).
+#
+# The operand that names the special register is an *index*, not a GPR:
+# envydis's sreg table (falcon.c sreg_sr) is
+#   0 iv0  1 iv1  3 tv  4 sp  5 pc  6 xcbase  7 xdbase
+#   8 flags  9 cx  a cauth  b xtargets  c tstatus
+# Treating it as a GPR move -- which is what this did until the conformance
+# firmware caught it -- makes `mov $iv0 $r1` write $r0 and leave the interrupt
+# vector at zero, with nothing anywhere reporting a problem.
+#
+# Index 5 (pc) and the unassigned slot 2 are deliberately not given a plain
+# move: writing $pc is a branch, not an assignment, and slot 2 has no meaning.
+# Both raise a pcodeop so they are loud rather than quietly wrong.
 # ----------------------------------------------------------------------------
-:mov reg_a, reg_b  is op8=0xfe ; reg_a & reg_b ; subop_lo=0x0 & subop_hi=0x0 {
-    reg_a = reg_b;
+SregA: "iv0"     is reg_a=0x0 { export iv0; }
+SregA: "iv1"     is reg_a=0x1 { export iv1; }
+SregA: "tv"      is reg_a=0x3 { export tv; }
+SregA: "sp"      is reg_a=0x4 { export sp; }
+SregA: "xcbase"  is reg_a=0x6 { export xcbase; }
+SregA: "xdbase"  is reg_a=0x7 { export xdbase; }
+SregA: "flags"   is reg_a=0x8 { export flags; }
+SregA: "cx"      is reg_a=0x9 { export cx; }
+SregA: "cauth"   is reg_a=0xa { export cauth; }
+SregA: "xtargets" is reg_a=0xb { export xtargets; }
+SregA: "tstatus" is reg_a=0xc { export tstatus; }
+
+SregB: "iv0"     is reg_b=0x0 { export iv0; }
+SregB: "iv1"     is reg_b=0x1 { export iv1; }
+SregB: "tv"      is reg_b=0x3 { export tv; }
+SregB: "sp"      is reg_b=0x4 { export sp; }
+SregB: "xcbase"  is reg_b=0x6 { export xcbase; }
+SregB: "xdbase"  is reg_b=0x7 { export xdbase; }
+SregB: "flags"   is reg_b=0x8 { export flags; }
+SregB: "cx"      is reg_b=0x9 { export cx; }
+SregB: "cauth"   is reg_b=0xa { export cauth; }
+SregB: "xtargets" is reg_b=0xb { export xtargets; }
+SregB: "tstatus" is reg_b=0xc { export tstatus; }
+
+# mov SREG2, REG1 -- write the special register named by the low nibble.
+:mov SregA, reg_b  is op8=0xfe ; SregA & reg_b ; subop_lo=0x0 & subop_hi=0x0 {
+    SregA = reg_b;
 }
-:mov reg_a, reg_b  is op8=0xfe ; reg_a & reg_b ; subop_lo=0x1 & subop_hi=0x0 {
-    reg_a = reg_b;
+# mov $pc, reg is a branch.
+:mov "pc", reg_b   is op8=0xfe ; reg_a=0x5 & reg_b ; subop_lo=0x0 & subop_hi=0x0 {
+    goto [reg_b];
+}
+:mov "sr2", reg_b  is op8=0xfe ; reg_a=0x2 & reg_b ; subop_lo=0x0 & subop_hi=0x0 {
+    FalconSregUnknown(2:1, reg_b);
+}
+:mov "srd", reg_b  is op8=0xfe ; reg_a=0xd & reg_b ; subop_lo=0x0 & subop_hi=0x0 {
+    FalconSregUnknown(0xd:1, reg_b);
+}
+:mov "sre", reg_b  is op8=0xfe ; reg_a=0xe & reg_b ; subop_lo=0x0 & subop_hi=0x0 {
+    FalconSregUnknown(0xe:1, reg_b);
+}
+:mov "srf", reg_b  is op8=0xfe ; reg_a=0xf & reg_b ; subop_lo=0x0 & subop_hi=0x0 {
+    FalconSregUnknown(0xf:1, reg_b);
+}
+
+# mov REG2, SREG1 -- read the special register named by the high nibble.
+:mov reg_a, SregB  is op8=0xfe ; reg_a & SregB ; subop_lo=0x1 & subop_hi=0x0 {
+    reg_a = SregB;
+}
+:mov reg_a, "pc"   is op8=0xfe ; reg_a & reg_b=0x5 ; subop_lo=0x1 & subop_hi=0x0 {
+    reg_a = inst_start;
+}
+:mov reg_a, "sr2"  is op8=0xfe ; reg_a & reg_b=0x2 ; subop_lo=0x1 & subop_hi=0x0 {
+    reg_a = FalconSregReadUnknown(0x2:1);
+}
+:mov reg_a, "srd"  is op8=0xfe ; reg_a & reg_b=0xd ; subop_lo=0x1 & subop_hi=0x0 {
+    reg_a = FalconSregReadUnknown(0xd:1);
+}
+:mov reg_a, "sre"  is op8=0xfe ; reg_a & reg_b=0xe ; subop_lo=0x1 & subop_hi=0x0 {
+    reg_a = FalconSregReadUnknown(0xe:1);
+}
+:mov reg_a, "srf"  is op8=0xfe ; reg_a & reg_b=0xf ; subop_lo=0x1 & subop_hi=0x0 {
+    reg_a = FalconSregReadUnknown(0xf:1);
 }
 
 # ============================================================================

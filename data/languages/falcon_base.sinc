@@ -83,13 +83,27 @@ define register offset=0x0100 size=4 [
     pc sp flags iv0 iv1 tv tstatus sec xcbase xdbase xtargets cx cauth
 ];
 
-# Individual flag bits as 1-byte virtual registers for SLEIGH semantics.
-# Cf=carry, Of=overflow, Sf=sign, Zf=zero,
-# Ie0/Ie1=interrupt enable lvl0/1, Is0/Is1=interrupt-in-service lvl0/1,
-# Ta=trap-active.
-define register offset=0x0200 size=1 [
-    Cf Of Sf Zf  Ie0 Ie1 Is0 Is1  Ta _ _ _ _ _ _ _
-];
+# Individual flag bits, as bitranges *of $flags* rather than as separate
+# registers. They must share storage: the firmware enables interrupts with
+# `bset $flags ie0`, which writes the packed register, while interrupt
+# delivery tests Ie0. Held apart, those are two different pieces of state and
+# neither the enable nor the ALU's carry is visible to the other -- silently,
+# since both halves read back plausible values.
+#
+# Bit positions are envydis's own flag-bit table (envydis/falcon.c tabfl):
+# p0-p7 = 0-7, c=8, o=9, s=10, z=11, ie0=0x10, ie1=0x11, ie2=0x12,
+# is0=0x14, is1=0x15, is2=0x16, ta=0x18.
+define bitrange Cf=flags[8,1]
+                Of=flags[9,1]
+                Sf=flags[10,1]
+                Zf=flags[11,1]
+                Ie0=flags[16,1]
+                Ie1=flags[17,1]
+                Ie2=flags[18,1]
+                Is0=flags[20,1]
+                Is1=flags[21,1]
+                Is2=flags[22,1]
+                Ta=flags[24,1];
 
 # Predicate bits $p0..$p7, selected by bra/call subopcodes 0x00-0x07 and
 # 0x10-0x17 (branch.rst "Conditional branch: bra").  Modelled as 1-byte
@@ -205,8 +219,7 @@ define pcodeop FalconItlb;       # itlb (Falcon TLB invalidate-by-tag)
 define pcodeop FalconPtlb;       # ptlb
 define pcodeop FalconVtlb;       # vtlb
 define pcodeop FalconSetPred;    # setp: load predicate flag
+define pcodeop FalconSregUnknown;       # mov to an unassigned/unmodelled sreg
+define pcodeop FalconSregReadUnknown;   # mov from an unassigned/unmodelled sreg
 define pcodeop FalconBitTest;    # xbit: extract a bit from flags/reg
-define pcodeop FalconMulu;       # mulu - unsigned multiply (no flag effect)
-define pcodeop FalconMuls;       # muls - signed multiply
-define pcodeop FalconSext;       # sext: sign-extend
 define pcodeop FalconHswap;      # hswap: half-swap (byte/half-word swap)

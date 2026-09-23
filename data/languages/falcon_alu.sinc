@@ -827,23 +827,33 @@ szSuf: "b32" is sz=2  { }
 # ----------------------------------------------------------------------------
 
 :mulu reg_b, imm8   is op8=0xf0 ; reg_b & b1_lo=0x0 ; imm8 {
-    reg_b = FalconMulu(reg_b, imm8:4);
+    local m1:4 = zext(reg_b:2);
+    local m2:4 = imm8:4;        # imm8 is already within 16 bits
+    reg_b = m1 * m2;
 }
 :mulu reg_b, imm16  is op8=0xf1 ; reg_b & b1_lo=0x0 ; imm16 {
-    reg_b = FalconMulu(reg_b, imm16:4);
+    local m1:4 = zext(reg_b:2);
+    local m2:4 = imm16:4;       # imm16 is exactly the masked width
+    reg_b = m1 * m2;
 }
 
 :muls reg_b, simm8  is op8=0xf0 ; reg_b & b1_lo=0x1 ; simm8 {
     local s:4 = sext(simm8:1);
-    reg_b = FalconMuls(reg_b, s);
+    local m1:4 = sext(reg_b:2);
+    local m2:4 = s;             # already the sign-extended immediate
+    reg_b = m1 * m2;
 }
 :muls reg_b, simm16 is op8=0xf1 ; reg_b & b1_lo=0x1 ; simm16 {
     local s:4 = sext(simm16:2);
-    reg_b = FalconMuls(reg_b, s);
+    local m1:4 = sext(reg_b:2);
+    local m2:4 = s;             # already the sign-extended immediate
+    reg_b = m1 * m2;
 }
 
 :sext reg_b, imm8   is op8=0xf0 ; reg_b & b1_lo=0x2 ; imm8 {
-    reg_b = FalconSext(reg_b, imm8:4);
+    local sh:4 = 31 - (imm8:4 & 0x1f);
+    reg_b = (reg_b << sh) s>> sh;
+    Sf = (reg_b s< 0); Zf = (reg_b == 0);
 }
 
 # NOTE: no `sext` at f1 subop 2 -- isa.rst lists f1 subops 0,1,3,4,5,6,7 only,
@@ -921,13 +931,19 @@ szSuf: "b32" is sz=2  { }
 # ----------------------------------------------------------------------------
 
 :mulu reg_c, reg_b, reg_a  is op8=0xff ; reg_b & reg_a ; reg_c & subop_lo=0x0 {
-    reg_c = FalconMulu(reg_b, reg_a);
+    local m1:4 = zext(reg_b:2);
+    local m2:4 = zext(reg_a:2);
+    reg_c = m1 * m2;
 }
 :muls reg_c, reg_b, reg_a  is op8=0xff ; reg_b & reg_a ; reg_c & subop_lo=0x1 {
-    reg_c = FalconMuls(reg_b, reg_a);
+    local m1:4 = sext(reg_b:2);
+    local m2:4 = sext(reg_a:2);
+    reg_c = m1 * m2;
 }
 :sext reg_c, reg_b, reg_a  is op8=0xff ; reg_b & reg_a ; reg_c & subop_lo=0x2 {
-    reg_c = FalconSext(reg_b, reg_a);
+    local sh:4 = 31 - (reg_a & 0x1f);
+    reg_c = (reg_b << sh) s>> sh;
+    Sf = (reg_c s< 0); Zf = (reg_c == 0);
 }
 
 # ----------------------------------------------------------------------------
@@ -1093,21 +1109,6 @@ szSuf: "b32" is sz=2  { }
 :mov^szSuf reg_a, reg_b  is op8=0x72 & szSuf ; reg_a & reg_b { reg_a = reg_b; }
 :mov^szSuf reg_a, reg_b  is op8=0xb2 & szSuf ; reg_a & reg_b { reg_a = reg_b; }
 
-:cmp^szSuf reg_b, reg_a  is op8=0x26 & szSuf ; reg_b & reg_a {
-    local diff:4 = reg_b - reg_a;
-    Zf = (diff == 0); Sf = (diff s< 0);
-    Cf = (reg_b < reg_a); Of = sborrow(reg_b, reg_a);
-}
-:cmp^szSuf reg_b, reg_a  is op8=0x66 & szSuf ; reg_b & reg_a {
-    local diff:4 = reg_b - reg_a;
-    Zf = (diff == 0); Sf = (diff s< 0);
-    Cf = (reg_b < reg_a); Of = sborrow(reg_b, reg_a);
-}
-:cmp^szSuf reg_b, reg_a  is op8=0xa6 & szSuf ; reg_b & reg_a {
-    local diff:4 = reg_b - reg_a;
-    Zf = (diff == 0); Sf = (diff s< 0);
-    Cf = (reg_b < reg_a); Of = sborrow(reg_b, reg_a);
-}
 
 # ----------------------------------------------------------------------------
 # fuc5 5-byte arithmetic: byte0=(sz<<6)|0x38, byte1=reg_b<<4|reg_a,
@@ -1189,17 +1190,17 @@ szSuf: "b32" is sz=2  { }
 # ----------------------------------------------------------------------------
 :st^szSuf ["sp", imm8], reg_b  is op8=0x30 & szSuf ; reg_b & b1_lo=0x1 ; imm8 {
     local addr:4 = sp + (imm8 << 0);
-    *[ram]:1 addr = reg_b:1;
+    *[dmem]:1 addr = reg_b:1;
 }
 :cmpu^szSuf reg_b, imm8  is op8=0x30 & szSuf ; reg_b & b1_lo=0x4 ; imm8 {
     local diff:4 = reg_b - imm8;
-    Zf = (diff == 0); Sf = (diff s< 0);
-    Cf = (reg_b < imm8); Of = sborrow(reg_b, imm8);
+    Zf = (diff == 0);
+    Cf = (reg_b < imm8);          # arith.rst: only c and z
 }
 :cmps^szSuf reg_b, imm8  is op8=0x30 & szSuf ; reg_b & b1_lo=0x5 ; imm8 {
     local diff:4 = reg_b - imm8;
-    Zf = (diff == 0); Sf = (diff s< 0);
-    Cf = (reg_b < imm8); Of = sborrow(reg_b, imm8);
+    Zf = (diff == 0);
+    Cf = (reg_b s< imm8);          # arith.rst: only c and z
 }
 :cmp^szSuf reg_b, imm8  is op8=0x30 & szSuf ; reg_b & b1_lo=0x6 ; imm8 {
     local diff:4 = reg_b - imm8;
@@ -1208,17 +1209,17 @@ szSuf: "b32" is sz=2  { }
 }
 :st^szSuf ["sp", imm8], reg_b  is op8=0x70 & szSuf ; reg_b & b1_lo=0x1 ; imm8 {
     local addr:4 = sp + (imm8 << 1);
-    *[ram]:2 addr = reg_b:2;
+    *[dmem]:2 addr = reg_b:2;
 }
 :cmpu^szSuf reg_b, imm8  is op8=0x70 & szSuf ; reg_b & b1_lo=0x4 ; imm8 {
     local diff:4 = reg_b - imm8;
-    Zf = (diff == 0); Sf = (diff s< 0);
-    Cf = (reg_b < imm8); Of = sborrow(reg_b, imm8);
+    Zf = (diff == 0);
+    Cf = (reg_b < imm8);          # arith.rst: only c and z
 }
 :cmps^szSuf reg_b, imm8  is op8=0x70 & szSuf ; reg_b & b1_lo=0x5 ; imm8 {
     local diff:4 = reg_b - imm8;
-    Zf = (diff == 0); Sf = (diff s< 0);
-    Cf = (reg_b < imm8); Of = sborrow(reg_b, imm8);
+    Zf = (diff == 0);
+    Cf = (reg_b s< imm8);          # arith.rst: only c and z
 }
 :cmp^szSuf reg_b, imm8  is op8=0x70 & szSuf ; reg_b & b1_lo=0x6 ; imm8 {
     local diff:4 = reg_b - imm8;
@@ -1227,17 +1228,17 @@ szSuf: "b32" is sz=2  { }
 }
 :st^szSuf ["sp", imm8], reg_b  is op8=0xb0 & szSuf ; reg_b & b1_lo=0x1 ; imm8 {
     local addr:4 = sp + (imm8 << 2);
-    *[ram]:4 addr = reg_b:4;
+    *[dmem]:4 addr = reg_b:4;
 }
 :cmpu^szSuf reg_b, imm8  is op8=0xb0 & szSuf ; reg_b & b1_lo=0x4 ; imm8 {
     local diff:4 = reg_b - imm8;
-    Zf = (diff == 0); Sf = (diff s< 0);
-    Cf = (reg_b < imm8); Of = sborrow(reg_b, imm8);
+    Zf = (diff == 0);
+    Cf = (reg_b < imm8);          # arith.rst: only c and z
 }
 :cmps^szSuf reg_b, imm8  is op8=0xb0 & szSuf ; reg_b & b1_lo=0x5 ; imm8 {
     local diff:4 = reg_b - imm8;
-    Zf = (diff == 0); Sf = (diff s< 0);
-    Cf = (reg_b < imm8); Of = sborrow(reg_b, imm8);
+    Zf = (diff == 0);
+    Cf = (reg_b s< imm8);          # arith.rst: only c and z
 }
 :cmp^szSuf reg_b, imm8  is op8=0xb0 & szSuf ; reg_b & b1_lo=0x6 ; imm8 {
     local diff:4 = reg_b - imm8;
@@ -1246,13 +1247,13 @@ szSuf: "b32" is sz=2  { }
 }
 :cmpu^szSuf reg_b, imm16  is op8=0x31 & szSuf ; reg_b & b1_lo=0x4 ; imm16 {
     local diff:4 = reg_b - imm16;
-    Zf = (diff == 0); Sf = (diff s< 0);
-    Cf = (reg_b < imm16); Of = sborrow(reg_b, imm16);
+    Zf = (diff == 0);
+    Cf = (reg_b < imm16);          # arith.rst: only c and z
 }
 :cmps^szSuf reg_b, imm16  is op8=0x31 & szSuf ; reg_b & b1_lo=0x5 ; imm16 {
     local diff:4 = reg_b - imm16;
-    Zf = (diff == 0); Sf = (diff s< 0);
-    Cf = (reg_b < imm16); Of = sborrow(reg_b, imm16);
+    Zf = (diff == 0);
+    Cf = (reg_b s< imm16);          # arith.rst: only c and z
 }
 :cmp^szSuf reg_b, imm16  is op8=0x31 & szSuf ; reg_b & b1_lo=0x6 ; imm16 {
     local diff:4 = reg_b - imm16;
@@ -1261,13 +1262,13 @@ szSuf: "b32" is sz=2  { }
 }
 :cmpu^szSuf reg_b, imm16  is op8=0x71 & szSuf ; reg_b & b1_lo=0x4 ; imm16 {
     local diff:4 = reg_b - imm16;
-    Zf = (diff == 0); Sf = (diff s< 0);
-    Cf = (reg_b < imm16); Of = sborrow(reg_b, imm16);
+    Zf = (diff == 0);
+    Cf = (reg_b < imm16);          # arith.rst: only c and z
 }
 :cmps^szSuf reg_b, imm16  is op8=0x71 & szSuf ; reg_b & b1_lo=0x5 ; imm16 {
     local diff:4 = reg_b - imm16;
-    Zf = (diff == 0); Sf = (diff s< 0);
-    Cf = (reg_b < imm16); Of = sborrow(reg_b, imm16);
+    Zf = (diff == 0);
+    Cf = (reg_b s< imm16);          # arith.rst: only c and z
 }
 :cmp^szSuf reg_b, imm16  is op8=0x71 & szSuf ; reg_b & b1_lo=0x6 ; imm16 {
     local diff:4 = reg_b - imm16;
@@ -1276,13 +1277,13 @@ szSuf: "b32" is sz=2  { }
 }
 :cmpu^szSuf reg_b, imm16  is op8=0xb1 & szSuf ; reg_b & b1_lo=0x4 ; imm16 {
     local diff:4 = reg_b - imm16;
-    Zf = (diff == 0); Sf = (diff s< 0);
-    Cf = (reg_b < imm16); Of = sborrow(reg_b, imm16);
+    Zf = (diff == 0);
+    Cf = (reg_b < imm16);          # arith.rst: only c and z
 }
 :cmps^szSuf reg_b, imm16  is op8=0xb1 & szSuf ; reg_b & b1_lo=0x5 ; imm16 {
     local diff:4 = reg_b - imm16;
-    Zf = (diff == 0); Sf = (diff s< 0);
-    Cf = (reg_b < imm16); Of = sborrow(reg_b, imm16);
+    Zf = (diff == 0);
+    Cf = (reg_b s< imm16);          # arith.rst: only c and z
 }
 :cmp^szSuf reg_b, imm16  is op8=0xb1 & szSuf ; reg_b & b1_lo=0x6 ; imm16 {
     local diff:4 = reg_b - imm16;
@@ -1312,4 +1313,34 @@ szSuf: "b32" is sz=2  { }
 }
 :neg^szSuf reg_a, reg_b  is op8=0xb9 & szSuf ; reg_a & reg_b ; subop_lo=0x1 & subop_hi=0x0 {
     reg_a = -reg_b;
+}
+# ============================================================================
+# Register-register compares (2-byte, fuc5+).
+#
+# envydis falcon.c:382-384 -- mask 0x3f on byte0, so the op is in op6 and the
+# size in bits 6-7: 0x24 cmpu, 0x25 cmps, 0x26 cmp, giving 0x24/0x64/0xa4 and
+# so on. Operands are REG1 (byte1 high nibble) then REG2 (byte1 low nibble).
+#
+# Missing entirely until a conformance firmware hit `cmpu b32 $r5 $r6` and the
+# emulator wedged on an unresolvable constructor.
+#
+# Flags follow arith.rst exactly: cmpu and cmps set *only* c and z; the v3+
+# cmp additionally sets o and s. Setting the full four for all three -- which
+# the immediate forms below still did -- makes `bra s` and `bra o` after a
+# cmpu read a flag hardware never wrote.
+# ----------------------------------------------------------------------------
+:cmpu^szSuf reg_b, reg_a  is op6=0x24 & szSuf ; reg_a & reg_b {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0);
+    Cf = (reg_b < reg_a);          # arith.rst: only c and z
+}
+:cmps^szSuf reg_b, reg_a  is op6=0x25 & szSuf ; reg_a & reg_b {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0);
+    Cf = (reg_b s< reg_a);          # arith.rst: only c and z
+}
+:cmp^szSuf reg_b, reg_a   is op6=0x26 & szSuf ; reg_a & reg_b {
+    local diff:4 = reg_b - reg_a;
+    Zf = (diff == 0); Sf = (diff s< 0);
+    Cf = (reg_b < reg_a); Of = sborrow(reg_b, reg_a);
 }

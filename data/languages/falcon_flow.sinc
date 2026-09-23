@@ -66,7 +66,7 @@ Abs24Target: imm24  is imm24 { export *:4 imm24; }
 # ----------------------------------------------------------------------------
 :call Abs8Target  is op8=0xf4 ; b1_lo=0x1 & b1_hi=0x2 ; Abs8Target {
     sp = sp - 4;
-    *[ram]:4 sp = inst_next;
+    *[dmem]:4 sp = inst_next;
     call Abs8Target;
 }
 
@@ -75,7 +75,7 @@ Abs24Target: imm24  is imm24 { export *:4 imm24; }
 # ----------------------------------------------------------------------------
 :lcall Abs24Target  is op8=0x7e ; Abs24Target {
     sp = sp - 4;
-    *[ram]:4 sp = inst_next;
+    *[dmem]:4 sp = inst_next;
     call Abs24Target;
 }
 
@@ -85,7 +85,7 @@ Abs24Target: imm24  is imm24 { export *:4 imm24; }
 # ----------------------------------------------------------------------------
 :call reg_b  is op8=0xf9 ; reg_b & b1_lo=0x5 {
     sp = sp - 4;
-    *[ram]:4 sp = inst_next;
+    *[dmem]:4 sp = inst_next;
     call [reg_b];
 }
 
@@ -101,7 +101,7 @@ Abs24Target: imm24  is imm24 { export *:4 imm24; }
 # Pops return address from stack and jumps.
 # ----------------------------------------------------------------------------
 :ret   is op8=0xf8 ; b1_lo=0x0 & b1_hi=0x0 {
-    local target:4 = *[ram]:4 sp;
+    local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
     return [target];
 }
@@ -109,10 +109,17 @@ Abs24Target: imm24  is imm24 { export *:4 imm24; }
 # ----------------------------------------------------------------------------
 # iret  - 2-byte (byte0=0xf8, byte1=0x01).  Interrupt return.
 # ----------------------------------------------------------------------------
+# intr.rst gives the operation outright, so model it rather than calling a
+# pcodeop an emulator has to treat as a black box:
+#     $pc = LD(32, $sp); $sp += 4;
+#     $flags.ie0 = $flags.is0;  $flags.ie1 = $flags.is1;
+# Restoring the enables is the whole point -- entry cleared them, and without
+# this a handler returns but the core can never take a second interrupt.
 :iret  is op8=0xf8 ; b1_lo=0x1 & b1_hi=0x0 {
-    FalconIret();
-    local target:4 = *[ram]:4 sp;
+    local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    Ie0 = Is0;
+    Ie1 = Is1;
     return [target];
 }
 
@@ -211,7 +218,7 @@ Abs24Target: imm24  is imm24 { export *:4 imm24; }
 # ----------------------------------------------------------------------------
 :call imm16   is op8=0xf3 ; imm16 {
     sp = sp - 4;
-    *[ram]:4 sp = inst_next;
+    *[dmem]:4 sp = inst_next;
     call [imm16:4];
 }
 
@@ -231,10 +238,10 @@ BraCond: "p4" is b1_hi=0x0 & b1_lo=0x4 { export p4; }
 BraCond: "p5" is b1_hi=0x0 & b1_lo=0x5 { export p5; }
 BraCond: "p6" is b1_hi=0x0 & b1_lo=0x6 { export p6; }
 BraCond: "p7" is b1_hi=0x0 & b1_lo=0x7 { export p7; }
-BraCond: "b" is b1_hi=0x0 & b1_lo=0x8 { export Cf; }
-BraCond: "o" is b1_hi=0x0 & b1_lo=0x9 { export Of; }
-BraCond: "s" is b1_hi=0x0 & b1_lo=0xa { export Sf; }
-BraCond: "e" is b1_hi=0x0 & b1_lo=0xb { export Zf; }
+BraCond: "b" is b1_hi=0x0 & b1_lo=0x8 { local t:1 = Cf; export t; }
+BraCond: "o" is b1_hi=0x0 & b1_lo=0x9 { local t:1 = Of; export t; }
+BraCond: "s" is b1_hi=0x0 & b1_lo=0xa { local t:1 = Sf; export t; }
+BraCond: "e" is b1_hi=0x0 & b1_lo=0xb { local t:1 = Zf; export t; }
 BraCond: "a" is b1_hi=0x0 & b1_lo=0xc { local t:1 = (Cf == 0) && (Zf == 0); export t; }
 BraCond: "be" is b1_hi=0x0 & b1_lo=0xd { local t:1 = Cf || Zf; export t; }
 BraCond: "np0" is b1_hi=0x1 & b1_lo=0x0 { local t:1 = p0 == 0; export t; }

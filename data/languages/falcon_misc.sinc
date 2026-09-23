@@ -46,7 +46,9 @@
     reg_a = s1 * s2;
 }
 :sext reg_a, reg_b, imm8  is op8=0xc2 ; reg_a & reg_b ; imm8 {
-    reg_a = FalconSext(reg_b, imm8:4);
+    local sh:4 = 31 - (imm8:4 & 0x1f);
+    reg_a = (reg_b << sh) s>> sh;
+    Sf = (reg_a s< 0); Zf = (reg_a == 0);
 }
 
 # ----------------------------------------------------------------------------
@@ -54,13 +56,19 @@
 #   subop_lo 0x0 mulu   0x1 muls   0x2 sext
 # ----------------------------------------------------------------------------
 :mulu reg_a, reg_b   is op8=0xfd ; reg_a & reg_b ; subop_lo=0x0 & subop_hi=0x0 {
-    reg_a = FalconMulu(reg_a, reg_b);
+    local m1:4 = zext(reg_a:2);
+    local m2:4 = zext(reg_b:2);
+    reg_a = m1 * m2;
 }
 :muls reg_a, reg_b   is op8=0xfd ; reg_a & reg_b ; subop_lo=0x1 & subop_hi=0x0 {
-    reg_a = FalconMuls(reg_a, reg_b);
+    local m1:4 = sext(reg_a:2);
+    local m2:4 = sext(reg_b:2);
+    reg_a = m1 * m2;
 }
 :sext reg_a, reg_b   is op8=0xfd ; reg_a & reg_b ; subop_lo=0x2 & subop_hi=0x0 {
-    reg_a = FalconSext(reg_a, reg_b);
+    local sh:4 = 31 - (reg_b & 0x1f);
+    reg_a = (reg_a << sh) s>> sh;
+    Sf = (reg_a s< 0); Zf = (reg_a == 0);
 }
 
 # ----------------------------------------------------------------------------
@@ -92,49 +100,49 @@
 # simple single-reg form so the decompiler still sees a stack store.
 :mpush reg_b   is op8=0xf9 ; reg_b & b1_lo=0x2 {
     sp = sp - 4;
-    *[ram]:4 sp = reg_b;
+    *[dmem]:4 sp = reg_b;
 }
 
 # mpop reg — multi-register pop (envydis falcon.c:632, F_FUC5P).
 :mpop reg_b    is op8=0xfb ; reg_b & b1_lo=0x0 {
-    reg_b = *[ram]:4 sp;
+    reg_b = *[dmem]:4 sp;
     sp = sp + 4;
 }
 # mpopret reg — pop multi + return (ENDMARK, F_FUC5P).
 :mpopret reg_b is op8=0xfb ; reg_b & b1_lo=0x1 {
-    reg_b = *[ram]:4 sp;
+    reg_b = *[dmem]:4 sp;
     sp = sp + 4;
-    local target:4 = *[ram]:4 sp;
+    local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
     return [target];
 }
 # mpopadd reg, imm16 — pop multi, then add imm16 to sp (F_FUC5P).
 :mpopadd reg_b, simm16  is op8=0xfb ; reg_b & b1_lo=0x2 ; simm16 {
-    reg_b = *[ram]:4 sp;
+    reg_b = *[dmem]:4 sp;
     sp = sp + 4;
     sp = sp + sext(simm16:2);
 }
 # mpopaddret reg, imm16 (F_FUC5P).
 :mpopaddret reg_b, simm16  is op8=0xfb ; reg_b & b1_lo=0x3 ; simm16 {
-    reg_b = *[ram]:4 sp;
+    reg_b = *[dmem]:4 sp;
     sp = sp + 4;
     sp = sp + sext(simm16:2);
-    local target:4 = *[ram]:4 sp;
+    local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
     return [target];
 }
 # mpopadd reg, imm8 (F_FUC5P).
 :mpopadd reg_b, simm8   is op8=0xfb ; reg_b & b1_lo=0x4 ; simm8 {
-    reg_b = *[ram]:4 sp;
+    reg_b = *[dmem]:4 sp;
     sp = sp + 4;
     sp = sp + sext(simm8:1);
 }
 # mpopaddret reg, imm8 (F_FUC5P).
 :mpopaddret reg_b, simm8  is op8=0xfb ; reg_b & b1_lo=0x5 ; simm8 {
-    reg_b = *[ram]:4 sp;
+    reg_b = *[dmem]:4 sp;
     sp = sp + 4;
     sp = sp + sext(simm8:1);
-    local target:4 = *[ram]:4 sp;
+    local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
     return [target];
 }
