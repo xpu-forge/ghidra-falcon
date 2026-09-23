@@ -65,13 +65,17 @@
 # nibble and 0 in low nibble.
 # ----------------------------------------------------------------------------
 
-:iowr [reg_b, reg_a]   is op8=0xfa ; reg_b & reg_a ; subop_lo=0x0 & subop_hi=0x0 {
-    local addr:4 = reg_b + (reg_a << 2);
-    *[io]:4 addr = reg_a;
+# Register-indirect form: the address is reg_b ALONE and the value is reg_a.
+# envydis renders `fa 9a 00` as `iowr I[$r9] $r10` -- no index, no scaling.
+# This previously computed `reg_b + (reg_a << 2)`, folding the *value*
+# register into the address, so every register-indirect I/O write landed
+# somewhere else entirely. A mnemonic-and-length differential cannot see that;
+# it showed up only when a modelled peripheral never received its writes.
+:iowr [reg_b], reg_a   is op8=0xfa ; reg_b & reg_a ; subop_lo=0x0 & subop_hi=0x0 {
+    *[io]:4 reg_b = reg_a;
 }
-:iowrs [reg_b, reg_a]  is op8=0xfa ; reg_b & reg_a ; subop_lo=0x1 & subop_hi=0x0 {
-    local addr:4 = reg_b + (reg_a << 2);
-    *[io]:4 addr = reg_a;
+:iowrs [reg_b], reg_a  is op8=0xfa ; reg_b & reg_a ; subop_lo=0x1 & subop_hi=0x0 {
+    *[io]:4 reg_b = reg_a;
 }
 :xcld reg_b, reg_a     is op8=0xfa ; reg_b & reg_a ; subop_lo=0x4 & subop_hi=0x0 {
     FalconXcLd(reg_b, reg_a);

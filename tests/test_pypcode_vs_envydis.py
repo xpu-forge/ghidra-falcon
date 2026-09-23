@@ -93,6 +93,27 @@ def gh_decode(ctx, data: bytes):
     return ins.mnem.lower().replace("_", ""), ins.length
 
 
+def test_register_indirect_iowr_addresses_reg_b_alone(ctx):
+    """`fa 9a 00` is `iowr I[$r9] $r10`: address reg_b, value reg_a.
+
+    This once computed `reg_b + (reg_a << 2)`, folding the value register into
+    the address, so every register-indirect I/O write landed somewhere else.
+    A mnemonic-and-length differential cannot catch that -- both agree on
+    `iowr` and on three bytes -- and it only surfaced when a modelled
+    peripheral never received its writes. The p-code is the assertion.
+    """
+    import pypcode
+    ops = [pypcode.PcodePrettyPrinter.fmt_op(o)
+           for o in ctx.translate(bytes.fromhex("fa9a00"), base_address=0).ops]
+    body = " ".join(ops)
+    assert "r9" in body, f"address register missing from {body}"
+    # the value register must not appear inside the address computation
+    store = [o for o in ops if "*[io]" in o]
+    assert store, f"no io store emitted: {body}"
+    assert "+" not in store[0].split("=")[0], (
+        f"address is computed, not a bare register: {store[0]}")
+
+
 @pytest.mark.parametrize("hexbytes,mnem,length", [
     ("d012345678", "mov",  5),   # regression: was iowr (3b) — wrong from byte 0 of real firmware
     ("d112345678", "mov",  5),   # regression: was iowrs (3b)
