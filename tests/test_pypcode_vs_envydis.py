@@ -240,3 +240,34 @@ def test_fuc4_mnemonics_match_envydis(tail):
         if e_mn and g_mn and e_mn != g_mn:
             mismatches.append((hex(op), e_mn, g_mn))
     assert not mismatches, f"fuc4 decode conflicts vs envydis: {mismatches}"
+
+
+# ---------------------------------------------------------------------------
+# Sweep the sub-opcode space, not just byte0.
+#
+# The sweeps above vary byte0 across all 256 values against four fixed tails,
+# so byte1 only ever takes four values -- and the sub-opcode lives in byte1's
+# low nibble. Whole families were therefore never compared at all: `setp` sits
+# at byte1 low nibble 8, which none of the four tails produces, and its
+# constructor both mis-decoded its operands and failed to consume the byte
+# carrying its flag selector.
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("variant", ["fuc4", "fuc5"])
+def test_subop_space_matches_envydis(variant):
+    exe = _envydis()
+    ctx = _ctx_for(variant)
+    bad_mn, bad_len = [], []
+    for op in range(256):
+        for b1 in range(256):
+            data = bytes([op, b1, 0x00, 0x00, 0x00, 0x00])
+            e_mn, e_len = envy_decode(exe, data, variant=variant)
+            g_mn, g_len = gh_decode(ctx, data)
+            if not (e_mn and g_mn):
+                continue
+            if e_mn != g_mn:
+                bad_mn.append((hex(op), hex(b1), e_mn, g_mn))
+            elif e_len != g_len:
+                bad_len.append((hex(op), hex(b1), e_mn, e_len, g_len))
+    assert not bad_mn, f"{variant}: {len(bad_mn)} mnemonic conflicts, first 12: {bad_mn[:12]}"
+    assert not bad_len, f"{variant}: {len(bad_len)} length conflicts, first 12: {bad_len[:12]}"

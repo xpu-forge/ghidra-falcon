@@ -106,7 +106,15 @@
 # falcon.c:541).  byte0=0xf2, byte1 low nibble = 0x8 (subop), byte1 high
 # nibble = reg.  Stores reg's bit-test into the predicate flag indexed by
 # the source operand layout (we surface it as a pcodeop).
-:setp "flags", reg_b   is op8=0xf2 ; reg_b & b1_lo=0x8 {
-    local bit:4 = reg_b & 0x1f;
+# setp <flag>, reg -- envydis falcon.c:541
+#   { 0x000008f2, 0x00000fff, OP3B, N("setp"), T(fl), REG1 }
+# Three bytes: the flag selector is byte2 (tabfl indexes bits 16-20), and the
+# value comes from REG1. The previous version consumed only two bytes and used
+# reg_b as both the bit index and the value, so it picked the wrong bit, wrote
+# the wrong value into it, and left byte2 to be decoded as a fresh instruction.
+# Nothing caught it because the decode differential varied byte0 against four
+# fixed tails, none of which put an 8 in byte1's low nibble.
+:setp imm8, reg_b   is op8=0xf2 ; reg_b & b1_lo=0x8 ; imm8 {
+    local bit:4 = imm8 & 0x1f;
     flags = (flags & ~(1 << bit)) | ((reg_b & 1) << bit);
 }
