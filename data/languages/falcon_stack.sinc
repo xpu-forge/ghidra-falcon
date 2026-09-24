@@ -24,6 +24,14 @@
 # `mpush $r0` pushes nothing, which is what a leaf function wants.
 # The pops mirror it exactly.
 #
+# Order inside the *ret variants: pop the saved registers, pop the return
+# address, and only then apply the immediate. Applying it first pops the
+# return address from past where it was pushed. FECS 0x1be1 settles it -- that
+# function reaches D[$sp+0x24] and D[$sp+0x28] with no local frame, so those
+# are the caller's two argument words sitting above the return address, and
+# `mpopaddret $r8 0x8` has to reclaim them *after* returning through it. Only
+# this order both lands on the right address and balances the stack.
+#
 # How to falsify: every return must land immediately after a call instruction.
 # A wrong count still balances sp -- both halves move by the same amount -- so
 # it will not crash; it returns to the wrong place or silently fails to restore
@@ -830,18 +838,18 @@
 }
 
 :mpopaddret "$r0", simm16  is op8=0xfb ; reg_b=0x0 & b1_lo=0x3 ; simm16 {
-    sp = sp + sext(simm16:2);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm16:2);
     return [target];
 }
 
 :mpopaddret "$r1", simm16  is op8=0xfb ; reg_b=0x1 & b1_lo=0x3 ; simm16 {
     r0 = *[dmem]:4 (sp + 0);
     sp = sp + 4;
-    sp = sp + sext(simm16:2);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm16:2);
     return [target];
 }
 
@@ -849,9 +857,9 @@
     r0 = *[dmem]:4 (sp + 0);
     r1 = *[dmem]:4 (sp + 4);
     sp = sp + 8;
-    sp = sp + sext(simm16:2);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm16:2);
     return [target];
 }
 
@@ -860,9 +868,9 @@
     r1 = *[dmem]:4 (sp + 4);
     r2 = *[dmem]:4 (sp + 8);
     sp = sp + 12;
-    sp = sp + sext(simm16:2);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm16:2);
     return [target];
 }
 
@@ -872,9 +880,9 @@
     r2 = *[dmem]:4 (sp + 8);
     r3 = *[dmem]:4 (sp + 12);
     sp = sp + 16;
-    sp = sp + sext(simm16:2);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm16:2);
     return [target];
 }
 
@@ -885,9 +893,9 @@
     r3 = *[dmem]:4 (sp + 12);
     r4 = *[dmem]:4 (sp + 16);
     sp = sp + 20;
-    sp = sp + sext(simm16:2);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm16:2);
     return [target];
 }
 
@@ -899,9 +907,9 @@
     r4 = *[dmem]:4 (sp + 16);
     r5 = *[dmem]:4 (sp + 20);
     sp = sp + 24;
-    sp = sp + sext(simm16:2);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm16:2);
     return [target];
 }
 
@@ -914,9 +922,9 @@
     r5 = *[dmem]:4 (sp + 20);
     r6 = *[dmem]:4 (sp + 24);
     sp = sp + 28;
-    sp = sp + sext(simm16:2);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm16:2);
     return [target];
 }
 
@@ -930,9 +938,9 @@
     r6 = *[dmem]:4 (sp + 24);
     r7 = *[dmem]:4 (sp + 28);
     sp = sp + 32;
-    sp = sp + sext(simm16:2);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm16:2);
     return [target];
 }
 
@@ -947,9 +955,9 @@
     r7 = *[dmem]:4 (sp + 28);
     r8 = *[dmem]:4 (sp + 32);
     sp = sp + 36;
-    sp = sp + sext(simm16:2);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm16:2);
     return [target];
 }
 
@@ -965,9 +973,9 @@
     r8 = *[dmem]:4 (sp + 32);
     r9 = *[dmem]:4 (sp + 36);
     sp = sp + 40;
-    sp = sp + sext(simm16:2);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm16:2);
     return [target];
 }
 
@@ -984,9 +992,9 @@
     r9 = *[dmem]:4 (sp + 36);
     r10 = *[dmem]:4 (sp + 40);
     sp = sp + 44;
-    sp = sp + sext(simm16:2);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm16:2);
     return [target];
 }
 
@@ -1004,9 +1012,9 @@
     r10 = *[dmem]:4 (sp + 40);
     r11 = *[dmem]:4 (sp + 44);
     sp = sp + 48;
-    sp = sp + sext(simm16:2);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm16:2);
     return [target];
 }
 
@@ -1025,9 +1033,9 @@
     r11 = *[dmem]:4 (sp + 44);
     r12 = *[dmem]:4 (sp + 48);
     sp = sp + 52;
-    sp = sp + sext(simm16:2);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm16:2);
     return [target];
 }
 
@@ -1047,9 +1055,9 @@
     r12 = *[dmem]:4 (sp + 48);
     r13 = *[dmem]:4 (sp + 52);
     sp = sp + 56;
-    sp = sp + sext(simm16:2);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm16:2);
     return [target];
 }
 
@@ -1070,9 +1078,9 @@
     r13 = *[dmem]:4 (sp + 52);
     r14 = *[dmem]:4 (sp + 56);
     sp = sp + 60;
-    sp = sp + sext(simm16:2);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm16:2);
     return [target];
 }
 
@@ -1276,18 +1284,18 @@
 }
 
 :mpopaddret "$r0", simm8  is op8=0xfb ; reg_b=0x0 & b1_lo=0x5 ; simm8 {
-    sp = sp + sext(simm8:1);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm8:1);
     return [target];
 }
 
 :mpopaddret "$r1", simm8  is op8=0xfb ; reg_b=0x1 & b1_lo=0x5 ; simm8 {
     r0 = *[dmem]:4 (sp + 0);
     sp = sp + 4;
-    sp = sp + sext(simm8:1);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm8:1);
     return [target];
 }
 
@@ -1295,9 +1303,9 @@
     r0 = *[dmem]:4 (sp + 0);
     r1 = *[dmem]:4 (sp + 4);
     sp = sp + 8;
-    sp = sp + sext(simm8:1);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm8:1);
     return [target];
 }
 
@@ -1306,9 +1314,9 @@
     r1 = *[dmem]:4 (sp + 4);
     r2 = *[dmem]:4 (sp + 8);
     sp = sp + 12;
-    sp = sp + sext(simm8:1);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm8:1);
     return [target];
 }
 
@@ -1318,9 +1326,9 @@
     r2 = *[dmem]:4 (sp + 8);
     r3 = *[dmem]:4 (sp + 12);
     sp = sp + 16;
-    sp = sp + sext(simm8:1);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm8:1);
     return [target];
 }
 
@@ -1331,9 +1339,9 @@
     r3 = *[dmem]:4 (sp + 12);
     r4 = *[dmem]:4 (sp + 16);
     sp = sp + 20;
-    sp = sp + sext(simm8:1);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm8:1);
     return [target];
 }
 
@@ -1345,9 +1353,9 @@
     r4 = *[dmem]:4 (sp + 16);
     r5 = *[dmem]:4 (sp + 20);
     sp = sp + 24;
-    sp = sp + sext(simm8:1);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm8:1);
     return [target];
 }
 
@@ -1360,9 +1368,9 @@
     r5 = *[dmem]:4 (sp + 20);
     r6 = *[dmem]:4 (sp + 24);
     sp = sp + 28;
-    sp = sp + sext(simm8:1);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm8:1);
     return [target];
 }
 
@@ -1376,9 +1384,9 @@
     r6 = *[dmem]:4 (sp + 24);
     r7 = *[dmem]:4 (sp + 28);
     sp = sp + 32;
-    sp = sp + sext(simm8:1);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm8:1);
     return [target];
 }
 
@@ -1393,9 +1401,9 @@
     r7 = *[dmem]:4 (sp + 28);
     r8 = *[dmem]:4 (sp + 32);
     sp = sp + 36;
-    sp = sp + sext(simm8:1);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm8:1);
     return [target];
 }
 
@@ -1411,9 +1419,9 @@
     r8 = *[dmem]:4 (sp + 32);
     r9 = *[dmem]:4 (sp + 36);
     sp = sp + 40;
-    sp = sp + sext(simm8:1);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm8:1);
     return [target];
 }
 
@@ -1430,9 +1438,9 @@
     r9 = *[dmem]:4 (sp + 36);
     r10 = *[dmem]:4 (sp + 40);
     sp = sp + 44;
-    sp = sp + sext(simm8:1);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm8:1);
     return [target];
 }
 
@@ -1450,9 +1458,9 @@
     r10 = *[dmem]:4 (sp + 40);
     r11 = *[dmem]:4 (sp + 44);
     sp = sp + 48;
-    sp = sp + sext(simm8:1);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm8:1);
     return [target];
 }
 
@@ -1471,9 +1479,9 @@
     r11 = *[dmem]:4 (sp + 44);
     r12 = *[dmem]:4 (sp + 48);
     sp = sp + 52;
-    sp = sp + sext(simm8:1);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm8:1);
     return [target];
 }
 
@@ -1493,9 +1501,9 @@
     r12 = *[dmem]:4 (sp + 48);
     r13 = *[dmem]:4 (sp + 52);
     sp = sp + 56;
-    sp = sp + sext(simm8:1);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm8:1);
     return [target];
 }
 
@@ -1516,8 +1524,8 @@
     r13 = *[dmem]:4 (sp + 52);
     r14 = *[dmem]:4 (sp + 56);
     sp = sp + 60;
-    sp = sp + sext(simm8:1);
     local target:4 = *[dmem]:4 sp;
     sp = sp + 4;
+    sp = sp + sext(simm8:1);
     return [target];
 }
