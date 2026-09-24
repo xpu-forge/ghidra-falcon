@@ -47,23 +47,23 @@ szSuf: "b32" is sz=2  { }
 # ----------------------------------------------------------------------------
 
 :add^szSuf reg_a, reg_b, imm8  is op8=0x10 & szSuf ; reg_a & reg_b ; imm8 {
-    local s1:4 = reg_b;
-    local s2:4 = imm8;
-    local res:4 = s1 + s2;
+    local s1:1 = reg_b:1;
+    local s2:1 = imm8;
+    local res:1 = s1 + s2;
     Cf = carry(s1, s2); Of = scarry(s1, s2);
     Sf = res s< 0; Zf = res == 0;
-    reg_a = res;
+    reg_a = zext(res);
 }
 :add^szSuf reg_a, reg_b, imm8  is op8=0x50 & szSuf ; reg_a & reg_b ; imm8 {
-    local s1:4 = reg_b;
-    local s2:4 = imm8;
-    local res:4 = s1 + s2;
+    local s1:2 = reg_b:2;
+    local s2:2 = imm8;
+    local res:2 = s1 + s2;
     Cf = carry(s1, s2); Of = scarry(s1, s2);
     Sf = res s< 0; Zf = res == 0;
-    reg_a = res;
+    reg_a = zext(res);
 }
 :add^szSuf reg_a, reg_b, imm8  is op8=0x90 & szSuf ; reg_a & reg_b ; imm8 {
-    local s1:4 = reg_b;
+    local s1:4 = reg_b:4;
     local s2:4 = imm8;
     local res:4 = s1 + s2;
     Cf = carry(s1, s2); Of = scarry(s1, s2);
@@ -72,36 +72,48 @@ szSuf: "b32" is sz=2  { }
 }
 
 :adc^szSuf reg_a, reg_b, imm8  is op8=0x11 & szSuf ; reg_a & reg_b ; imm8 {
-    local c:4 = zext(Cf);
-    reg_a = reg_b + imm8 + c;
+    local s1:1 = reg_b:1;
+    local s2:1 = imm8;
+    local res:1 = s1 + s2 + zext(Cf);
+    Cf = carry(s1, s2); Of = scarry(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_a = zext(res);
 }
 :adc^szSuf reg_a, reg_b, imm8  is op8=0x51 & szSuf ; reg_a & reg_b ; imm8 {
-    local c:4 = zext(Cf);
-    reg_a = reg_b + imm8 + c;
+    local s1:2 = reg_b:2;
+    local s2:2 = imm8;
+    local res:2 = s1 + s2 + zext(Cf);
+    Cf = carry(s1, s2); Of = scarry(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_a = zext(res);
 }
 :adc^szSuf reg_a, reg_b, imm8  is op8=0x91 & szSuf ; reg_a & reg_b ; imm8 {
-    local c:4 = zext(Cf);
-    reg_a = reg_b + imm8 + c;
+    local s1:4 = reg_b:4;
+    local s2:4 = imm8;
+    local res:4 = s1 + s2 + zext(Cf);
+    Cf = carry(s1, s2); Of = scarry(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_a = res;
 }
 
 :sub^szSuf reg_a, reg_b, imm8  is op8=0x12 & szSuf ; reg_a & reg_b ; imm8 {
-    local s1:4 = reg_b;
-    local s2:4 = imm8;
-    local res:4 = s1 - s2;
+    local s1:1 = reg_b:1;
+    local s2:1 = imm8;
+    local res:1 = s1 - s2;
     Cf = s1 < s2; Of = sborrow(s1, s2);
     Sf = res s< 0; Zf = res == 0;
-    reg_a = res;
+    reg_a = zext(res);
 }
 :sub^szSuf reg_a, reg_b, imm8  is op8=0x52 & szSuf ; reg_a & reg_b ; imm8 {
-    local s1:4 = reg_b;
-    local s2:4 = imm8;
-    local res:4 = s1 - s2;
+    local s1:2 = reg_b:2;
+    local s2:2 = imm8;
+    local res:2 = s1 - s2;
     Cf = s1 < s2; Of = sborrow(s1, s2);
     Sf = res s< 0; Zf = res == 0;
-    reg_a = res;
+    reg_a = zext(res);
 }
 :sub^szSuf reg_a, reg_b, imm8  is op8=0x92 & szSuf ; reg_a & reg_b ; imm8 {
-    local s1:4 = reg_b;
+    local s1:4 = reg_b:4;
     local s2:4 = imm8;
     local res:4 = s1 - s2;
     Cf = s1 < s2; Of = sborrow(s1, s2);
@@ -110,46 +122,112 @@ szSuf: "b32" is sz=2  { }
 }
 
 :sbb^szSuf reg_a, reg_b, imm8  is op8=0x13 & szSuf ; reg_a & reg_b ; imm8 {
-    local c:4 = zext(Cf);
-    reg_a = reg_b - imm8 - c;
+    local s1:1 = reg_b:1;
+    local s2:1 = imm8;
+    local res:1 = s1 - s2 - zext(Cf);
+    Cf = s1 < s2; Of = sborrow(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_a = zext(res);
 }
 :sbb^szSuf reg_a, reg_b, imm8  is op8=0x53 & szSuf ; reg_a & reg_b ; imm8 {
-    local c:4 = zext(Cf);
-    reg_a = reg_b - imm8 - c;
+    local s1:2 = reg_b:2;
+    local s2:2 = imm8;
+    local res:2 = s1 - s2 - zext(Cf);
+    Cf = s1 < s2; Of = sborrow(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_a = zext(res);
 }
 :sbb^szSuf reg_a, reg_b, imm8  is op8=0x93 & szSuf ; reg_a & reg_b ; imm8 {
-    local c:4 = zext(Cf);
-    reg_a = reg_b - imm8 - c;
+    local s1:4 = reg_b:4;
+    local s2:4 = imm8;
+    local res:4 = s1 - s2 - zext(Cf);
+    Cf = s1 < s2; Of = sborrow(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_a = res;
 }
 
 :shl^szSuf reg_a, reg_b, imm8  is op8=0x14 & szSuf ; reg_a & reg_b ; imm8 {
-    reg_a = reg_b << imm8;
+    local s1:1 = reg_b:1;
+    local s2:1 = imm8;
+    local cnt:1 = s2 & 7;
+    Cf = ((s1 >> (8 - cnt)) & 1) != 0;
+    local res:1 = s1 << cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_a = zext(res);
 }
 :shl^szSuf reg_a, reg_b, imm8  is op8=0x54 & szSuf ; reg_a & reg_b ; imm8 {
-    reg_a = reg_b << imm8;
+    local s1:2 = reg_b:2;
+    local s2:2 = imm8;
+    local cnt:2 = s2 & 15;
+    Cf = ((s1 >> (16 - cnt)) & 1) != 0;
+    local res:2 = s1 << cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_a = zext(res);
 }
 :shl^szSuf reg_a, reg_b, imm8  is op8=0x94 & szSuf ; reg_a & reg_b ; imm8 {
-    reg_a = reg_b << imm8;
+    local s1:4 = reg_b:4;
+    local s2:4 = imm8;
+    local cnt:4 = s2 & 31;
+    Cf = ((s1 >> (32 - cnt)) & 1) != 0;
+    local res:4 = s1 << cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_a = res;
 }
 
 :shr^szSuf reg_a, reg_b, imm8  is op8=0x15 & szSuf ; reg_a & reg_b ; imm8 {
-    reg_a = reg_b >> imm8;
+    local s1:1 = reg_b:1;
+    local s2:1 = imm8;
+    local cnt:1 = s2 & 7;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:1 = s1 >> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_a = zext(res);
 }
 :shr^szSuf reg_a, reg_b, imm8  is op8=0x55 & szSuf ; reg_a & reg_b ; imm8 {
-    reg_a = reg_b >> imm8;
+    local s1:2 = reg_b:2;
+    local s2:2 = imm8;
+    local cnt:2 = s2 & 15;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:2 = s1 >> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_a = zext(res);
 }
 :shr^szSuf reg_a, reg_b, imm8  is op8=0x95 & szSuf ; reg_a & reg_b ; imm8 {
-    reg_a = reg_b >> imm8;
+    local s1:4 = reg_b:4;
+    local s2:4 = imm8;
+    local cnt:4 = s2 & 31;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:4 = s1 >> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_a = res;
 }
 
 :sar^szSuf reg_a, reg_b, imm8  is op8=0x17 & szSuf ; reg_a & reg_b ; imm8 {
-    reg_a = reg_b s>> imm8;
+    local s1:1 = reg_b:1;
+    local s2:1 = imm8;
+    local cnt:1 = s2 & 7;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:1 = s1 s>> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_a = zext(res);
 }
 :sar^szSuf reg_a, reg_b, imm8  is op8=0x57 & szSuf ; reg_a & reg_b ; imm8 {
-    reg_a = reg_b s>> imm8;
+    local s1:2 = reg_b:2;
+    local s2:2 = imm8;
+    local cnt:2 = s2 & 15;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:2 = s1 s>> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_a = zext(res);
 }
 :sar^szSuf reg_a, reg_b, imm8  is op8=0x97 & szSuf ; reg_a & reg_b ; imm8 {
-    reg_a = reg_b s>> imm8;
+    local s1:4 = reg_b:4;
+    local s2:4 = imm8;
+    local cnt:4 = s2 & 31;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:4 = s1 s>> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_a = res;
 }
 
 # ----------------------------------------------------------------------------
@@ -163,24 +241,24 @@ szSuf: "b32" is sz=2  { }
 # ----------------------------------------------------------------------------
 
 :add^szSuf reg_c, reg_b, reg_a  is op8=0x3c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x0 {
-    local s1:4 = reg_b;
-    local s2:4 = reg_a;
-    local res:4 = s1 + s2;
+    local s1:1 = reg_b:1;
+    local s2:1 = reg_a:1;
+    local res:1 = s1 + s2;
     Cf = carry(s1, s2); Of = scarry(s1, s2);
     Sf = res s< 0; Zf = res == 0;
-    reg_c = res;
+    reg_c = zext(res);
 }
 :add^szSuf reg_c, reg_b, reg_a  is op8=0x7c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x0 {
-    local s1:4 = reg_b;
-    local s2:4 = reg_a;
-    local res:4 = s1 + s2;
+    local s1:2 = reg_b:2;
+    local s2:2 = reg_a:2;
+    local res:2 = s1 + s2;
     Cf = carry(s1, s2); Of = scarry(s1, s2);
     Sf = res s< 0; Zf = res == 0;
-    reg_c = res;
+    reg_c = zext(res);
 }
 :add^szSuf reg_c, reg_b, reg_a  is op8=0xbc & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x0 {
-    local s1:4 = reg_b;
-    local s2:4 = reg_a;
+    local s1:4 = reg_b:4;
+    local s2:4 = reg_a:4;
     local res:4 = s1 + s2;
     Cf = carry(s1, s2); Of = scarry(s1, s2);
     Sf = res s< 0; Zf = res == 0;
@@ -188,24 +266,24 @@ szSuf: "b32" is sz=2  { }
 }
 
 :sub^szSuf reg_c, reg_b, reg_a  is op8=0x3c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x2 {
-    local s1:4 = reg_b;
-    local s2:4 = reg_a;
-    local res:4 = s1 - s2;
+    local s1:1 = reg_b:1;
+    local s2:1 = reg_a:1;
+    local res:1 = s1 - s2;
     Cf = s1 < s2; Of = sborrow(s1, s2);
     Sf = res s< 0; Zf = res == 0;
-    reg_c = res;
+    reg_c = zext(res);
 }
 :sub^szSuf reg_c, reg_b, reg_a  is op8=0x7c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x2 {
-    local s1:4 = reg_b;
-    local s2:4 = reg_a;
-    local res:4 = s1 - s2;
+    local s1:2 = reg_b:2;
+    local s2:2 = reg_a:2;
+    local res:2 = s1 - s2;
     Cf = s1 < s2; Of = sborrow(s1, s2);
     Sf = res s< 0; Zf = res == 0;
-    reg_c = res;
+    reg_c = zext(res);
 }
 :sub^szSuf reg_c, reg_b, reg_a  is op8=0xbc & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x2 {
-    local s1:4 = reg_b;
-    local s2:4 = reg_a;
+    local s1:4 = reg_b:4;
+    local s2:4 = reg_a:4;
     local res:4 = s1 - s2;
     Cf = s1 < s2; Of = sborrow(s1, s2);
     Sf = res s< 0; Zf = res == 0;
@@ -213,59 +291,137 @@ szSuf: "b32" is sz=2  { }
 }
 
 :adc^szSuf reg_c, reg_b, reg_a  is op8=0x3c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x1 {
-    local c:4 = zext(Cf);
-    reg_c = reg_b + reg_a + c;
+    local s1:1 = reg_b:1;
+    local s2:1 = reg_a:1;
+    local res:1 = s1 + s2 + zext(Cf);
+    Cf = carry(s1, s2); Of = scarry(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_c = zext(res);
 }
 :adc^szSuf reg_c, reg_b, reg_a  is op8=0x7c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x1 {
-    local c:4 = zext(Cf);
-    reg_c = reg_b + reg_a + c;
+    local s1:2 = reg_b:2;
+    local s2:2 = reg_a:2;
+    local res:2 = s1 + s2 + zext(Cf);
+    Cf = carry(s1, s2); Of = scarry(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_c = zext(res);
 }
 :adc^szSuf reg_c, reg_b, reg_a  is op8=0xbc & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x1 {
-    local c:4 = zext(Cf);
-    reg_c = reg_b + reg_a + c;
+    local s1:4 = reg_b:4;
+    local s2:4 = reg_a:4;
+    local res:4 = s1 + s2 + zext(Cf);
+    Cf = carry(s1, s2); Of = scarry(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_c = res;
 }
 
 :sbb^szSuf reg_c, reg_b, reg_a  is op8=0x3c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x3 {
-    local c:4 = zext(Cf);
-    reg_c = reg_b - reg_a - c;
+    local s1:1 = reg_b:1;
+    local s2:1 = reg_a:1;
+    local res:1 = s1 - s2 - zext(Cf);
+    Cf = s1 < s2; Of = sborrow(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_c = zext(res);
 }
 :sbb^szSuf reg_c, reg_b, reg_a  is op8=0x7c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x3 {
-    local c:4 = zext(Cf);
-    reg_c = reg_b - reg_a - c;
+    local s1:2 = reg_b:2;
+    local s2:2 = reg_a:2;
+    local res:2 = s1 - s2 - zext(Cf);
+    Cf = s1 < s2; Of = sborrow(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_c = zext(res);
 }
 :sbb^szSuf reg_c, reg_b, reg_a  is op8=0xbc & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x3 {
-    local c:4 = zext(Cf);
-    reg_c = reg_b - reg_a - c;
+    local s1:4 = reg_b:4;
+    local s2:4 = reg_a:4;
+    local res:4 = s1 - s2 - zext(Cf);
+    Cf = s1 < s2; Of = sborrow(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_c = res;
 }
 
 :shl^szSuf reg_c, reg_b, reg_a  is op8=0x3c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x4 {
-    reg_c = reg_b << reg_a;
+    local s1:1 = reg_b:1;
+    local s2:1 = reg_a:1;
+    local cnt:1 = s2 & 7;
+    Cf = ((s1 >> (8 - cnt)) & 1) != 0;
+    local res:1 = s1 << cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_c = zext(res);
 }
 :shl^szSuf reg_c, reg_b, reg_a  is op8=0x7c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x4 {
-    reg_c = reg_b << reg_a;
+    local s1:2 = reg_b:2;
+    local s2:2 = reg_a:2;
+    local cnt:2 = s2 & 15;
+    Cf = ((s1 >> (16 - cnt)) & 1) != 0;
+    local res:2 = s1 << cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_c = zext(res);
 }
 :shl^szSuf reg_c, reg_b, reg_a  is op8=0xbc & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x4 {
-    reg_c = reg_b << reg_a;
+    local s1:4 = reg_b:4;
+    local s2:4 = reg_a:4;
+    local cnt:4 = s2 & 31;
+    Cf = ((s1 >> (32 - cnt)) & 1) != 0;
+    local res:4 = s1 << cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_c = res;
 }
 
 :shr^szSuf reg_c, reg_b, reg_a  is op8=0x3c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x5 {
-    reg_c = reg_b >> reg_a;
+    local s1:1 = reg_b:1;
+    local s2:1 = reg_a:1;
+    local cnt:1 = s2 & 7;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:1 = s1 >> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_c = zext(res);
 }
 :shr^szSuf reg_c, reg_b, reg_a  is op8=0x7c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x5 {
-    reg_c = reg_b >> reg_a;
+    local s1:2 = reg_b:2;
+    local s2:2 = reg_a:2;
+    local cnt:2 = s2 & 15;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:2 = s1 >> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_c = zext(res);
 }
 :shr^szSuf reg_c, reg_b, reg_a  is op8=0xbc & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x5 {
-    reg_c = reg_b >> reg_a;
+    local s1:4 = reg_b:4;
+    local s2:4 = reg_a:4;
+    local cnt:4 = s2 & 31;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:4 = s1 >> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_c = res;
 }
 
 :sar^szSuf reg_c, reg_b, reg_a  is op8=0x3c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x7 {
-    reg_c = reg_b s>> reg_a;
+    local s1:1 = reg_b:1;
+    local s2:1 = reg_a:1;
+    local cnt:1 = s2 & 7;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:1 = s1 s>> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_c = zext(res);
 }
 :sar^szSuf reg_c, reg_b, reg_a  is op8=0x7c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x7 {
-    reg_c = reg_b s>> reg_a;
+    local s1:2 = reg_b:2;
+    local s2:2 = reg_a:2;
+    local cnt:2 = s2 & 15;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:2 = s1 s>> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_c = zext(res);
 }
 :sar^szSuf reg_c, reg_b, reg_a  is op8=0xbc & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0x7 {
-    reg_c = reg_b s>> reg_a;
+    local s1:4 = reg_b:4;
+    local s2:4 = reg_a:4;
+    local cnt:4 = s2 & 31;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:4 = s1 s>> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_c = res;
 }
 
 # ----------------------------------------------------------------------------
@@ -276,23 +432,44 @@ szSuf: "b32" is sz=2  { }
 # ----------------------------------------------------------------------------
 
 :not^szSuf reg_b   is op8=0x3d & szSuf ; reg_b & b1_lo=0x0 {
-    reg_b = ~reg_b;
+    local s1:1 = reg_b:1;
+    local res:1 = ~s1;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :not^szSuf reg_b   is op8=0x7d & szSuf ; reg_b & b1_lo=0x0 {
-    reg_b = ~reg_b;
+    local s1:2 = reg_b:2;
+    local res:2 = ~s1;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :not^szSuf reg_b   is op8=0xbd & szSuf ; reg_b & b1_lo=0x0 {
-    reg_b = ~reg_b;
+    local s1:4 = reg_b:4;
+    local res:4 = ~s1;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = res;
 }
 
 :neg^szSuf reg_b   is op8=0x3d & szSuf ; reg_b & b1_lo=0x1 {
-    reg_b = -reg_b;
+    local s1:1 = reg_b:1;
+    local res:1 = -s1;
+    Of = res == 128;
+    Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :neg^szSuf reg_b   is op8=0x7d & szSuf ; reg_b & b1_lo=0x1 {
-    reg_b = -reg_b;
+    local s1:2 = reg_b:2;
+    local res:2 = -s1;
+    Of = res == 32768;
+    Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :neg^szSuf reg_b   is op8=0xbd & szSuf ; reg_b & b1_lo=0x1 {
-    reg_b = -reg_b;
+    local s1:4 = reg_b:4;
+    local res:4 = -s1;
+    Of = res == 2147483648;
+    Sf = res s< 0; Zf = res == 0;
+    reg_b = res;
 }
 
 :clear^szSuf reg_b is op8=0x3d & szSuf ; reg_b & b1_lo=0x4 {
@@ -458,24 +635,24 @@ szSuf: "b32" is sz=2  { }
 # ----------------------------------------------------------------------------
 
 :add^szSuf reg_b, reg_a  is op8=0x3b & szSuf ; reg_b & reg_a ; subop_lo=0x0 & subop_hi=0x0 {
-    local s1:4 = reg_b;
-    local s2:4 = reg_a;
-    local res:4 = s1 + s2;
+    local s1:1 = reg_b:1;
+    local s2:1 = reg_a:1;
+    local res:1 = s1 + s2;
     Cf = carry(s1, s2); Of = scarry(s1, s2);
     Sf = res s< 0; Zf = res == 0;
-    reg_b = res;
+    reg_b = zext(res);
 }
 :add^szSuf reg_b, reg_a  is op8=0x7b & szSuf ; reg_b & reg_a ; subop_lo=0x0 & subop_hi=0x0 {
-    local s1:4 = reg_b;
-    local s2:4 = reg_a;
-    local res:4 = s1 + s2;
+    local s1:2 = reg_b:2;
+    local s2:2 = reg_a:2;
+    local res:2 = s1 + s2;
     Cf = carry(s1, s2); Of = scarry(s1, s2);
     Sf = res s< 0; Zf = res == 0;
-    reg_b = res;
+    reg_b = zext(res);
 }
 :add^szSuf reg_b, reg_a  is op8=0xbb & szSuf ; reg_b & reg_a ; subop_lo=0x0 & subop_hi=0x0 {
-    local s1:4 = reg_b;
-    local s2:4 = reg_a;
+    local s1:4 = reg_b:4;
+    local s2:4 = reg_a:4;
     local res:4 = s1 + s2;
     Cf = carry(s1, s2); Of = scarry(s1, s2);
     Sf = res s< 0; Zf = res == 0;
@@ -483,37 +660,49 @@ szSuf: "b32" is sz=2  { }
 }
 
 :adc^szSuf reg_b, reg_a  is op8=0x3b & szSuf ; reg_b & reg_a ; subop_lo=0x1 & subop_hi=0x0 {
-    local c:4 = zext(Cf);
-    reg_b = reg_b + reg_a + c;
+    local s1:1 = reg_b:1;
+    local s2:1 = reg_a:1;
+    local res:1 = s1 + s2 + zext(Cf);
+    Cf = carry(s1, s2); Of = scarry(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :adc^szSuf reg_b, reg_a  is op8=0x7b & szSuf ; reg_b & reg_a ; subop_lo=0x1 & subop_hi=0x0 {
-    local c:4 = zext(Cf);
-    reg_b = reg_b + reg_a + c;
+    local s1:2 = reg_b:2;
+    local s2:2 = reg_a:2;
+    local res:2 = s1 + s2 + zext(Cf);
+    Cf = carry(s1, s2); Of = scarry(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :adc^szSuf reg_b, reg_a  is op8=0xbb & szSuf ; reg_b & reg_a ; subop_lo=0x1 & subop_hi=0x0 {
-    local c:4 = zext(Cf);
-    reg_b = reg_b + reg_a + c;
+    local s1:4 = reg_b:4;
+    local s2:4 = reg_a:4;
+    local res:4 = s1 + s2 + zext(Cf);
+    Cf = carry(s1, s2); Of = scarry(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_b = res;
 }
 
 :sub^szSuf reg_b, reg_a  is op8=0x3b & szSuf ; reg_b & reg_a ; subop_lo=0x2 & subop_hi=0x0 {
-    local s1:4 = reg_b;
-    local s2:4 = reg_a;
-    local res:4 = s1 - s2;
+    local s1:1 = reg_b:1;
+    local s2:1 = reg_a:1;
+    local res:1 = s1 - s2;
     Cf = s1 < s2; Of = sborrow(s1, s2);
     Sf = res s< 0; Zf = res == 0;
-    reg_b = res;
+    reg_b = zext(res);
 }
 :sub^szSuf reg_b, reg_a  is op8=0x7b & szSuf ; reg_b & reg_a ; subop_lo=0x2 & subop_hi=0x0 {
-    local s1:4 = reg_b;
-    local s2:4 = reg_a;
-    local res:4 = s1 - s2;
+    local s1:2 = reg_b:2;
+    local s2:2 = reg_a:2;
+    local res:2 = s1 - s2;
     Cf = s1 < s2; Of = sborrow(s1, s2);
     Sf = res s< 0; Zf = res == 0;
-    reg_b = res;
+    reg_b = zext(res);
 }
 :sub^szSuf reg_b, reg_a  is op8=0xbb & szSuf ; reg_b & reg_a ; subop_lo=0x2 & subop_hi=0x0 {
-    local s1:4 = reg_b;
-    local s2:4 = reg_a;
+    local s1:4 = reg_b:4;
+    local s2:4 = reg_a:4;
     local res:4 = s1 - s2;
     Cf = s1 < s2; Of = sborrow(s1, s2);
     Sf = res s< 0; Zf = res == 0;
@@ -521,79 +710,175 @@ szSuf: "b32" is sz=2  { }
 }
 
 :sbb^szSuf reg_b, reg_a  is op8=0x3b & szSuf ; reg_b & reg_a ; subop_lo=0x3 & subop_hi=0x0 {
-    local c:4 = zext(Cf);
-    reg_b = reg_b - reg_a - c;
+    local s1:1 = reg_b:1;
+    local s2:1 = reg_a:1;
+    local res:1 = s1 - s2 - zext(Cf);
+    Cf = s1 < s2; Of = sborrow(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :sbb^szSuf reg_b, reg_a  is op8=0x7b & szSuf ; reg_b & reg_a ; subop_lo=0x3 & subop_hi=0x0 {
-    local c:4 = zext(Cf);
-    reg_b = reg_b - reg_a - c;
+    local s1:2 = reg_b:2;
+    local s2:2 = reg_a:2;
+    local res:2 = s1 - s2 - zext(Cf);
+    Cf = s1 < s2; Of = sborrow(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :sbb^szSuf reg_b, reg_a  is op8=0xbb & szSuf ; reg_b & reg_a ; subop_lo=0x3 & subop_hi=0x0 {
-    local c:4 = zext(Cf);
-    reg_b = reg_b - reg_a - c;
+    local s1:4 = reg_b:4;
+    local s2:4 = reg_a:4;
+    local res:4 = s1 - s2 - zext(Cf);
+    Cf = s1 < s2; Of = sborrow(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_b = res;
 }
 
 :shl^szSuf reg_b, reg_a  is op8=0x3b & szSuf ; reg_b & reg_a ; subop_lo=0x4 & subop_hi=0x0 {
-    reg_b = reg_b << reg_a;
+    local s1:1 = reg_b:1;
+    local s2:1 = reg_a:1;
+    local cnt:1 = s2 & 7;
+    Cf = ((s1 >> (8 - cnt)) & 1) != 0;
+    local res:1 = s1 << cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :shl^szSuf reg_b, reg_a  is op8=0x7b & szSuf ; reg_b & reg_a ; subop_lo=0x4 & subop_hi=0x0 {
-    reg_b = reg_b << reg_a;
+    local s1:2 = reg_b:2;
+    local s2:2 = reg_a:2;
+    local cnt:2 = s2 & 15;
+    Cf = ((s1 >> (16 - cnt)) & 1) != 0;
+    local res:2 = s1 << cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :shl^szSuf reg_b, reg_a  is op8=0xbb & szSuf ; reg_b & reg_a ; subop_lo=0x4 & subop_hi=0x0 {
-    reg_b = reg_b << reg_a;
+    local s1:4 = reg_b:4;
+    local s2:4 = reg_a:4;
+    local cnt:4 = s2 & 31;
+    Cf = ((s1 >> (32 - cnt)) & 1) != 0;
+    local res:4 = s1 << cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = res;
 }
 
 :shr^szSuf reg_b, reg_a  is op8=0x3b & szSuf ; reg_b & reg_a ; subop_lo=0x5 & subop_hi=0x0 {
-    reg_b = reg_b >> reg_a;
+    local s1:1 = reg_b:1;
+    local s2:1 = reg_a:1;
+    local cnt:1 = s2 & 7;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:1 = s1 >> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :shr^szSuf reg_b, reg_a  is op8=0x7b & szSuf ; reg_b & reg_a ; subop_lo=0x5 & subop_hi=0x0 {
-    reg_b = reg_b >> reg_a;
+    local s1:2 = reg_b:2;
+    local s2:2 = reg_a:2;
+    local cnt:2 = s2 & 15;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:2 = s1 >> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :shr^szSuf reg_b, reg_a  is op8=0xbb & szSuf ; reg_b & reg_a ; subop_lo=0x5 & subop_hi=0x0 {
-    reg_b = reg_b >> reg_a;
+    local s1:4 = reg_b:4;
+    local s2:4 = reg_a:4;
+    local cnt:4 = s2 & 31;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:4 = s1 >> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = res;
 }
 
 :sar^szSuf reg_b, reg_a  is op8=0x3b & szSuf ; reg_b & reg_a ; subop_lo=0x7 & subop_hi=0x0 {
-    reg_b = reg_b s>> reg_a;
+    local s1:1 = reg_b:1;
+    local s2:1 = reg_a:1;
+    local cnt:1 = s2 & 7;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:1 = s1 s>> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :sar^szSuf reg_b, reg_a  is op8=0x7b & szSuf ; reg_b & reg_a ; subop_lo=0x7 & subop_hi=0x0 {
-    reg_b = reg_b s>> reg_a;
+    local s1:2 = reg_b:2;
+    local s2:2 = reg_a:2;
+    local cnt:2 = s2 & 15;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:2 = s1 s>> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :sar^szSuf reg_b, reg_a  is op8=0xbb & szSuf ; reg_b & reg_a ; subop_lo=0x7 & subop_hi=0x0 {
-    reg_b = reg_b s>> reg_a;
+    local s1:4 = reg_b:4;
+    local s2:4 = reg_a:4;
+    local cnt:4 = s2 & 31;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:4 = s1 s>> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = res;
 }
 
 # shlc / shrc - rotate-through-carry forms (envydis subop_lo 0xc / 0xd at 0x3b).
 :shlc^szSuf reg_b, reg_a  is op8=0x3b & szSuf ; reg_b & reg_a ; subop_lo=0xc & subop_hi=0x0 {
-    local c:4 = zext(Cf);
-    Cf = ((reg_b >> 31) & 1) != 0;
-    reg_b = (reg_b << reg_a) | c;
+    local s1:1 = reg_b:1;
+    local cin:1 = zext(Cf);
+    local s2:1 = reg_a:1;
+    local cnt:1 = s2 & 7;
+    Cf = ((s1 >> (8 - cnt)) & 1) != 0;
+    local res:1 = (s1 << cnt) | cin;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :shlc^szSuf reg_b, reg_a  is op8=0x7b & szSuf ; reg_b & reg_a ; subop_lo=0xc & subop_hi=0x0 {
-    local c:4 = zext(Cf);
-    Cf = ((reg_b >> 31) & 1) != 0;
-    reg_b = (reg_b << reg_a) | c;
+    local s1:2 = reg_b:2;
+    local cin:2 = zext(Cf);
+    local s2:2 = reg_a:2;
+    local cnt:2 = s2 & 15;
+    Cf = ((s1 >> (16 - cnt)) & 1) != 0;
+    local res:2 = (s1 << cnt) | cin;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :shlc^szSuf reg_b, reg_a  is op8=0xbb & szSuf ; reg_b & reg_a ; subop_lo=0xc & subop_hi=0x0 {
-    local c:4 = zext(Cf);
-    Cf = ((reg_b >> 31) & 1) != 0;
-    reg_b = (reg_b << reg_a) | c;
+    local s1:4 = reg_b:4;
+    local cin:4 = zext(Cf);
+    local s2:4 = reg_a:4;
+    local cnt:4 = s2 & 31;
+    Cf = ((s1 >> (32 - cnt)) & 1) != 0;
+    local res:4 = (s1 << cnt) | cin;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = res;
 }
 
 :shrc^szSuf reg_b, reg_a  is op8=0x3b & szSuf ; reg_b & reg_a ; subop_lo=0xd & subop_hi=0x0 {
-    local c:4 = zext(Cf) << 31;
-    Cf = (reg_b & 1) != 0;
-    reg_b = (reg_b >> reg_a) | c;
+    local s1:1 = reg_b:1;
+    local cin:1 = zext(Cf);
+    local s2:1 = reg_a:1;
+    local cnt:1 = s2 & 7;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:1 = (s1 >> cnt) | (cin << (8 - 1));
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :shrc^szSuf reg_b, reg_a  is op8=0x7b & szSuf ; reg_b & reg_a ; subop_lo=0xd & subop_hi=0x0 {
-    local c:4 = zext(Cf) << 31;
-    Cf = (reg_b & 1) != 0;
-    reg_b = (reg_b >> reg_a) | c;
+    local s1:2 = reg_b:2;
+    local cin:2 = zext(Cf);
+    local s2:2 = reg_a:2;
+    local cnt:2 = s2 & 15;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:2 = (s1 >> cnt) | (cin << (16 - 1));
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :shrc^szSuf reg_b, reg_a  is op8=0xbb & szSuf ; reg_b & reg_a ; subop_lo=0xd & subop_hi=0x0 {
-    local c:4 = zext(Cf) << 31;
-    Cf = (reg_b & 1) != 0;
-    reg_b = (reg_b >> reg_a) | c;
+    local s1:4 = reg_b:4;
+    local cin:4 = zext(Cf);
+    local s2:4 = reg_a:4;
+    local cnt:4 = s2 & 31;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:4 = (s1 >> cnt) | (cin << (32 - 1));
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = res;
 }
 
 # ----------------------------------------------------------------------------
@@ -602,35 +887,65 @@ szSuf: "b32" is sz=2  { }
 # ----------------------------------------------------------------------------
 
 :shlc^szSuf reg_c, reg_b, reg_a  is op8=0x3c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0xc {
-    local c:4 = zext(Cf);
-    Cf = ((reg_b >> 31) & 1) != 0;
-    reg_c = (reg_b << reg_a) | c;
+    local s1:1 = reg_b:1;
+    local cin:1 = zext(Cf);
+    local s2:1 = reg_a:1;
+    local cnt:1 = s2 & 7;
+    Cf = ((s1 >> (8 - cnt)) & 1) != 0;
+    local res:1 = (s1 << cnt) | cin;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_c = zext(res);
 }
 :shlc^szSuf reg_c, reg_b, reg_a  is op8=0x7c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0xc {
-    local c:4 = zext(Cf);
-    Cf = ((reg_b >> 31) & 1) != 0;
-    reg_c = (reg_b << reg_a) | c;
+    local s1:2 = reg_b:2;
+    local cin:2 = zext(Cf);
+    local s2:2 = reg_a:2;
+    local cnt:2 = s2 & 15;
+    Cf = ((s1 >> (16 - cnt)) & 1) != 0;
+    local res:2 = (s1 << cnt) | cin;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_c = zext(res);
 }
 :shlc^szSuf reg_c, reg_b, reg_a  is op8=0xbc & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0xc {
-    local c:4 = zext(Cf);
-    Cf = ((reg_b >> 31) & 1) != 0;
-    reg_c = (reg_b << reg_a) | c;
+    local s1:4 = reg_b:4;
+    local cin:4 = zext(Cf);
+    local s2:4 = reg_a:4;
+    local cnt:4 = s2 & 31;
+    Cf = ((s1 >> (32 - cnt)) & 1) != 0;
+    local res:4 = (s1 << cnt) | cin;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_c = res;
 }
 
 :shrc^szSuf reg_c, reg_b, reg_a  is op8=0x3c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0xd {
-    local c:4 = zext(Cf) << 31;
-    Cf = (reg_b & 1) != 0;
-    reg_c = (reg_b >> reg_a) | c;
+    local s1:1 = reg_b:1;
+    local cin:1 = zext(Cf);
+    local s2:1 = reg_a:1;
+    local cnt:1 = s2 & 7;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:1 = (s1 >> cnt) | (cin << (8 - 1));
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_c = zext(res);
 }
 :shrc^szSuf reg_c, reg_b, reg_a  is op8=0x7c & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0xd {
-    local c:4 = zext(Cf) << 31;
-    Cf = (reg_b & 1) != 0;
-    reg_c = (reg_b >> reg_a) | c;
+    local s1:2 = reg_b:2;
+    local cin:2 = zext(Cf);
+    local s2:2 = reg_a:2;
+    local cnt:2 = s2 & 15;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:2 = (s1 >> cnt) | (cin << (16 - 1));
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_c = zext(res);
 }
 :shrc^szSuf reg_c, reg_b, reg_a  is op8=0xbc & szSuf ; reg_b & reg_a ; reg_c & subop_lo=0xd {
-    local c:4 = zext(Cf) << 31;
-    Cf = (reg_b & 1) != 0;
-    reg_c = (reg_b >> reg_a) | c;
+    local s1:4 = reg_b:4;
+    local cin:4 = zext(Cf);
+    local s2:4 = reg_a:4;
+    local cnt:4 = s2 & 31;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:4 = (s1 >> cnt) | (cin << (32 - 1));
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_c = res;
 }
 
 # ----------------------------------------------------------------------------
@@ -966,23 +1281,23 @@ szSuf: "b32" is sz=2  { }
 # ----------------------------------------------------------------------------
 
 :add^szSuf reg_b, imm8   is op8=0x36 & szSuf ; reg_b & b1_lo=0x0 ; imm8 {
-    local s1:4 = reg_b;
-    local s2:4 = imm8;
-    local res:4 = s1 + s2;
+    local s1:1 = reg_b:1;
+    local s2:1 = imm8;
+    local res:1 = s1 + s2;
     Cf = carry(s1, s2); Of = scarry(s1, s2);
     Sf = res s< 0; Zf = res == 0;
-    reg_b = res;
+    reg_b = zext(res);
 }
 :add^szSuf reg_b, imm8   is op8=0x76 & szSuf ; reg_b & b1_lo=0x0 ; imm8 {
-    local s1:4 = reg_b;
-    local s2:4 = imm8;
-    local res:4 = s1 + s2;
+    local s1:2 = reg_b:2;
+    local s2:2 = imm8;
+    local res:2 = s1 + s2;
     Cf = carry(s1, s2); Of = scarry(s1, s2);
     Sf = res s< 0; Zf = res == 0;
-    reg_b = res;
+    reg_b = zext(res);
 }
 :add^szSuf reg_b, imm8   is op8=0xb6 & szSuf ; reg_b & b1_lo=0x0 ; imm8 {
-    local s1:4 = reg_b;
+    local s1:4 = reg_b:4;
     local s2:4 = imm8;
     local res:4 = s1 + s2;
     Cf = carry(s1, s2); Of = scarry(s1, s2);
@@ -991,36 +1306,48 @@ szSuf: "b32" is sz=2  { }
 }
 
 :adc^szSuf reg_b, imm8   is op8=0x36 & szSuf ; reg_b & b1_lo=0x1 ; imm8 {
-    local c:4 = zext(Cf);
-    reg_b = reg_b + imm8 + c;
+    local s1:1 = reg_b:1;
+    local s2:1 = imm8;
+    local res:1 = s1 + s2 + zext(Cf);
+    Cf = carry(s1, s2); Of = scarry(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :adc^szSuf reg_b, imm8   is op8=0x76 & szSuf ; reg_b & b1_lo=0x1 ; imm8 {
-    local c:4 = zext(Cf);
-    reg_b = reg_b + imm8 + c;
+    local s1:2 = reg_b:2;
+    local s2:2 = imm8;
+    local res:2 = s1 + s2 + zext(Cf);
+    Cf = carry(s1, s2); Of = scarry(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :adc^szSuf reg_b, imm8   is op8=0xb6 & szSuf ; reg_b & b1_lo=0x1 ; imm8 {
-    local c:4 = zext(Cf);
-    reg_b = reg_b + imm8 + c;
+    local s1:4 = reg_b:4;
+    local s2:4 = imm8;
+    local res:4 = s1 + s2 + zext(Cf);
+    Cf = carry(s1, s2); Of = scarry(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_b = res;
 }
 
 :sub^szSuf reg_b, imm8   is op8=0x36 & szSuf ; reg_b & b1_lo=0x2 ; imm8 {
-    local s1:4 = reg_b;
-    local s2:4 = imm8;
-    local res:4 = s1 - s2;
+    local s1:1 = reg_b:1;
+    local s2:1 = imm8;
+    local res:1 = s1 - s2;
     Cf = s1 < s2; Of = sborrow(s1, s2);
     Sf = res s< 0; Zf = res == 0;
-    reg_b = res;
+    reg_b = zext(res);
 }
 :sub^szSuf reg_b, imm8   is op8=0x76 & szSuf ; reg_b & b1_lo=0x2 ; imm8 {
-    local s1:4 = reg_b;
-    local s2:4 = imm8;
-    local res:4 = s1 - s2;
+    local s1:2 = reg_b:2;
+    local s2:2 = imm8;
+    local res:2 = s1 - s2;
     Cf = s1 < s2; Of = sborrow(s1, s2);
     Sf = res s< 0; Zf = res == 0;
-    reg_b = res;
+    reg_b = zext(res);
 }
 :sub^szSuf reg_b, imm8   is op8=0xb6 & szSuf ; reg_b & b1_lo=0x2 ; imm8 {
-    local s1:4 = reg_b;
+    local s1:4 = reg_b:4;
     local s2:4 = imm8;
     local res:4 = s1 - s2;
     Cf = s1 < s2; Of = sborrow(s1, s2);
@@ -1029,46 +1356,112 @@ szSuf: "b32" is sz=2  { }
 }
 
 :sbb^szSuf reg_b, imm8   is op8=0x36 & szSuf ; reg_b & b1_lo=0x3 ; imm8 {
-    local c:4 = zext(Cf);
-    reg_b = reg_b - imm8 - c;
+    local s1:1 = reg_b:1;
+    local s2:1 = imm8;
+    local res:1 = s1 - s2 - zext(Cf);
+    Cf = s1 < s2; Of = sborrow(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :sbb^szSuf reg_b, imm8   is op8=0x76 & szSuf ; reg_b & b1_lo=0x3 ; imm8 {
-    local c:4 = zext(Cf);
-    reg_b = reg_b - imm8 - c;
+    local s1:2 = reg_b:2;
+    local s2:2 = imm8;
+    local res:2 = s1 - s2 - zext(Cf);
+    Cf = s1 < s2; Of = sborrow(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :sbb^szSuf reg_b, imm8   is op8=0xb6 & szSuf ; reg_b & b1_lo=0x3 ; imm8 {
-    local c:4 = zext(Cf);
-    reg_b = reg_b - imm8 - c;
+    local s1:4 = reg_b:4;
+    local s2:4 = imm8;
+    local res:4 = s1 - s2 - zext(Cf);
+    Cf = s1 < s2; Of = sborrow(s1, s2);
+    Sf = res s< 0; Zf = res == 0;
+    reg_b = res;
 }
 
 :shl^szSuf reg_b, imm8   is op8=0x36 & szSuf ; reg_b & b1_lo=0x4 ; imm8 {
-    reg_b = reg_b << imm8;
+    local s1:1 = reg_b:1;
+    local s2:1 = imm8;
+    local cnt:1 = s2 & 7;
+    Cf = ((s1 >> (8 - cnt)) & 1) != 0;
+    local res:1 = s1 << cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :shl^szSuf reg_b, imm8   is op8=0x76 & szSuf ; reg_b & b1_lo=0x4 ; imm8 {
-    reg_b = reg_b << imm8;
+    local s1:2 = reg_b:2;
+    local s2:2 = imm8;
+    local cnt:2 = s2 & 15;
+    Cf = ((s1 >> (16 - cnt)) & 1) != 0;
+    local res:2 = s1 << cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :shl^szSuf reg_b, imm8   is op8=0xb6 & szSuf ; reg_b & b1_lo=0x4 ; imm8 {
-    reg_b = reg_b << imm8;
+    local s1:4 = reg_b:4;
+    local s2:4 = imm8;
+    local cnt:4 = s2 & 31;
+    Cf = ((s1 >> (32 - cnt)) & 1) != 0;
+    local res:4 = s1 << cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = res;
 }
 
 :shr^szSuf reg_b, imm8   is op8=0x36 & szSuf ; reg_b & b1_lo=0x5 ; imm8 {
-    reg_b = reg_b >> imm8;
+    local s1:1 = reg_b:1;
+    local s2:1 = imm8;
+    local cnt:1 = s2 & 7;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:1 = s1 >> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :shr^szSuf reg_b, imm8   is op8=0x76 & szSuf ; reg_b & b1_lo=0x5 ; imm8 {
-    reg_b = reg_b >> imm8;
+    local s1:2 = reg_b:2;
+    local s2:2 = imm8;
+    local cnt:2 = s2 & 15;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:2 = s1 >> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :shr^szSuf reg_b, imm8   is op8=0xb6 & szSuf ; reg_b & b1_lo=0x5 ; imm8 {
-    reg_b = reg_b >> imm8;
+    local s1:4 = reg_b:4;
+    local s2:4 = imm8;
+    local cnt:4 = s2 & 31;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:4 = s1 >> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = res;
 }
 
 :sar^szSuf reg_b, imm8   is op8=0x36 & szSuf ; reg_b & b1_lo=0x7 ; imm8 {
-    reg_b = reg_b s>> imm8;
+    local s1:1 = reg_b:1;
+    local s2:1 = imm8;
+    local cnt:1 = s2 & 7;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:1 = s1 s>> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :sar^szSuf reg_b, imm8   is op8=0x76 & szSuf ; reg_b & b1_lo=0x7 ; imm8 {
-    reg_b = reg_b s>> imm8;
+    local s1:2 = reg_b:2;
+    local s2:2 = imm8;
+    local cnt:2 = s2 & 15;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:2 = s1 s>> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = zext(res);
 }
 :sar^szSuf reg_b, imm8   is op8=0xb6 & szSuf ; reg_b & b1_lo=0x7 ; imm8 {
-    reg_b = reg_b s>> imm8;
+    local s1:4 = reg_b:4;
+    local s2:4 = imm8;
+    local cnt:4 = s2 & 31;
+    Cf = ((s1 >> (cnt - 1)) & 1) != 0;
+    local res:4 = s1 s>> cnt;
+    Of = 0; Sf = res s< 0; Zf = res == 0;
+    reg_b = res;
 }
 
 
@@ -1223,22 +1616,46 @@ szSuf: "b32" is sz=2  { }
 # envydis: `b9 49 00` -> not b32 $r9 $r4   (dest = reg_a, src = reg_b)
 # ----------------------------------------------------------------------------
 :not^szSuf reg_a, reg_b  is op8=0x39 & szSuf ; reg_a & reg_b ; subop_lo=0x0 & subop_hi=0x0 {
-    reg_a = ~reg_b;
+    local s1:1 = reg_b:1;
+    local res:1 = ~s1;
+    Of = 0;
+    Sf = res s< 0; Zf = res == 0;
+    reg_a = zext(res);
 }
 :neg^szSuf reg_a, reg_b  is op8=0x39 & szSuf ; reg_a & reg_b ; subop_lo=0x1 & subop_hi=0x0 {
-    reg_a = -reg_b;
+    local s1:1 = reg_b:1;
+    local res:1 = -s1;
+    Of = res == 128;
+    Sf = res s< 0; Zf = res == 0;
+    reg_a = zext(res);
 }
 :not^szSuf reg_a, reg_b  is op8=0x79 & szSuf ; reg_a & reg_b ; subop_lo=0x0 & subop_hi=0x0 {
-    reg_a = ~reg_b;
+    local s1:2 = reg_b:2;
+    local res:2 = ~s1;
+    Of = 0;
+    Sf = res s< 0; Zf = res == 0;
+    reg_a = zext(res);
 }
 :neg^szSuf reg_a, reg_b  is op8=0x79 & szSuf ; reg_a & reg_b ; subop_lo=0x1 & subop_hi=0x0 {
-    reg_a = -reg_b;
+    local s1:2 = reg_b:2;
+    local res:2 = -s1;
+    Of = res == 32768;
+    Sf = res s< 0; Zf = res == 0;
+    reg_a = zext(res);
 }
 :not^szSuf reg_a, reg_b  is op8=0xb9 & szSuf ; reg_a & reg_b ; subop_lo=0x0 & subop_hi=0x0 {
-    reg_a = ~reg_b;
+    local s1:4 = reg_b:4;
+    local res:4 = ~s1;
+    Of = 0;
+    Sf = res s< 0; Zf = res == 0;
+    reg_a = res;
 }
 :neg^szSuf reg_a, reg_b  is op8=0xb9 & szSuf ; reg_a & reg_b ; subop_lo=0x1 & subop_hi=0x0 {
-    reg_a = -reg_b;
+    local s1:4 = reg_b:4;
+    local res:4 = -s1;
+    Of = res == 2147483648;
+    Sf = res s< 0; Zf = res == 0;
+    reg_a = res;
 }
 # ============================================================================
 # Register-register compares (2-byte, fuc5+).
