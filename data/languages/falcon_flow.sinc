@@ -138,6 +138,12 @@ Abs24Target: imm24  is imm24 { export *:4 imm24; }
 # ----------------------------------------------------------------------------
 # Enumerate strap=0..3 explicitly (byte1 = 0x08, 0x09, 0x0a, 0x0b).
 :trap 0  is op8=0xf8 ; b1_lo=0x8 & b1_hi=0x0 {
+    # intr.rst opens trap delivery with `if ($flags.ta) EXIT;` -- a trap taken
+    # while one is already active stops the core. Nothing clears ta, not even
+    # iret, so a handler that wants to take another trap must clear it itself
+    # with `bclr $flags ta`. Without this check a double trap recursed instead
+    # of halting, and the second one overwrote $tstatus and the saved enables.
+    if (Ta != 0) goto <double_trap>;
     Ta = 1;
     tstatus = inst_start | (0 << 20);
     Is0 = Ie0; Is1 = Ie1;
@@ -145,8 +151,18 @@ Abs24Target: imm24  is imm24 { export *:4 imm24; }
     sp = sp - 4;
     *[dmem]:4 sp = inst_start;
     call [tv];
+    goto <done>;
+<double_trap>
+    FalconHalt();
+<done>
 }
 :trap 1  is op8=0xf8 ; b1_lo=0x9 & b1_hi=0x0 {
+    # intr.rst opens trap delivery with `if ($flags.ta) EXIT;` -- a trap taken
+    # while one is already active stops the core. Nothing clears ta, not even
+    # iret, so a handler that wants to take another trap must clear it itself
+    # with `bclr $flags ta`. Without this check a double trap recursed instead
+    # of halting, and the second one overwrote $tstatus and the saved enables.
+    if (Ta != 0) goto <double_trap>;
     Ta = 1;
     tstatus = inst_start | (1 << 20);
     Is0 = Ie0; Is1 = Ie1;
@@ -154,8 +170,18 @@ Abs24Target: imm24  is imm24 { export *:4 imm24; }
     sp = sp - 4;
     *[dmem]:4 sp = inst_start;
     call [tv];
+    goto <done>;
+<double_trap>
+    FalconHalt();
+<done>
 }
 :trap 2  is op8=0xf8 ; b1_lo=0xa & b1_hi=0x0 {
+    # intr.rst opens trap delivery with `if ($flags.ta) EXIT;` -- a trap taken
+    # while one is already active stops the core. Nothing clears ta, not even
+    # iret, so a handler that wants to take another trap must clear it itself
+    # with `bclr $flags ta`. Without this check a double trap recursed instead
+    # of halting, and the second one overwrote $tstatus and the saved enables.
+    if (Ta != 0) goto <double_trap>;
     Ta = 1;
     tstatus = inst_start | (2 << 20);
     Is0 = Ie0; Is1 = Ie1;
@@ -163,8 +189,18 @@ Abs24Target: imm24  is imm24 { export *:4 imm24; }
     sp = sp - 4;
     *[dmem]:4 sp = inst_start;
     call [tv];
+    goto <done>;
+<double_trap>
+    FalconHalt();
+<done>
 }
 :trap 3  is op8=0xf8 ; b1_lo=0xb & b1_hi=0x0 {
+    # intr.rst opens trap delivery with `if ($flags.ta) EXIT;` -- a trap taken
+    # while one is already active stops the core. Nothing clears ta, not even
+    # iret, so a handler that wants to take another trap must clear it itself
+    # with `bclr $flags ta`. Without this check a double trap recursed instead
+    # of halting, and the second one overwrote $tstatus and the saved enables.
+    if (Ta != 0) goto <double_trap>;
     Ta = 1;
     tstatus = inst_start | (3 << 20);
     Is0 = Ie0; Is1 = Ie1;
@@ -172,6 +208,10 @@ Abs24Target: imm24  is imm24 { export *:4 imm24; }
     sp = sp - 4;
     *[dmem]:4 sp = inst_start;
     call [tv];
+    goto <done>;
+<double_trap>
+    FalconHalt();
+<done>
 }
 
 # ============================================================================
