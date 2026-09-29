@@ -271,3 +271,72 @@ def test_subop_space_matches_envydis(variant):
                 bad_len.append((hex(op), hex(b1), e_mn, e_len, g_len))
     assert not bad_mn, f"{variant}: {len(bad_mn)} mnemonic conflicts, first 12: {bad_mn[:12]}"
     assert not bad_len, f"{variant}: {len(bad_len)} length conflicts, first 12: {bad_len[:12]}"
+
+
+# ---------------------------------------------------------------------------
+# Compare the register operands, and their order.
+#
+# The sweeps above compare mnemonic and length. Neither notices a constructor
+# that names the right registers in the wrong roles -- and the whole 0xfd
+# family did: `or $r10 $r9` wrote r9 and left r10 alone, because the
+# destination is byte1's high nibble and the constructors used the low one.
+#
+# The cost of not checking: GP102 FECS builds its MMIO control word with
+# `or $r10 $r9` to set the GO bit. With the operands reversed the bit never
+# reached the control word, every MMIO request was issued without it, and the
+# firmware polled a register that could never change. It looked like a missing
+# peripheral model for as long as nobody compared operands.
+# ---------------------------------------------------------------------------
+
+def _regs(text: str):
+    """The register numbers an operand string mentions, in order."""
+    return re.findall(r"\br(\d+)\b", text.replace("$", ""))
+
+
+def gh_decode_full(ctx, data: bytes):
+    try:
+        ins = ctx.disassemble(data, base_address=0).instructions[0]
+    except Exception:
+        return None, ""
+    return ins.mnem.lower().replace("_", ""), str(ins.body)
+
+
+def envy_decode_full(exe: str, data: bytes, variant: str = "fuc5"):
+    tmp = Path("/tmp/_pyp_envy_full.bin")
+    tmp.write_bytes(data)
+    out = ANSI.sub("", subprocess.run(
+        [exe, "-m", "falcon", "-V", variant, "-i", str(tmp)],
+        capture_output=True, text=True).stdout)
+    for line in out.splitlines():
+        m = re.match(r"^[0-9a-f]{8}:\s+((?:[0-9a-f]{2} )+)\s+(.*)$", line.strip())
+        if not m:
+            continue
+        toks = m.group(2).split()
+        while toks and len(toks[0]) <= 2 and toks[0].isupper():
+            toks = toks[1:]
+        if not toks or toks[0].startswith("???"):
+            return None, ""
+        return toks[0].lower(), " ".join(toks[1:])
+    return None, ""
+
+
+@pytest.mark.parametrize("variant", ["fuc4", "fuc5"])
+def test_register_operands_and_their_order_match_envydis(variant):
+    exe = _envydis()
+    ctx = _ctx_for(variant)
+    bad = []
+    for op in range(256):
+        for b1 in (0x12, 0xa9, 0x34, 0x7b):
+            data = bytes([op, b1, 0x00, 0x00, 0x00, 0x00])
+            e_mn, e_ops = envy_decode_full(exe, data, variant=variant)
+            g_mn, g_ops = gh_decode_full(ctx, data)
+            if not (e_mn and g_mn) or e_mn != g_mn:
+                continue          # mnemonic conflicts are the other tests' job
+            e_r, g_r = _regs(e_ops), _regs(g_ops)
+            # Only compare where both name registers; a constructor may render
+            # an operand envydis spells differently (an immediate, a flag name).
+            if e_r and g_r and e_r != g_r:
+                bad.append((hex(op), hex(b1), e_mn, e_ops.strip(), g_ops.strip()))
+    assert not bad, (
+        f"{variant}: {len(bad)} operand-order/selection conflicts, "
+        f"first 10: {bad[:10]}")

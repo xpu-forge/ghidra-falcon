@@ -531,23 +531,23 @@ szSuf: "b32" is sz=2  { }
 #   0x0 mulu 0x1 muls 0x2 sext 0x4 and 0x5 or 0x6 xor 0x9 bset 0xa bclr 0xb btgl)
 # Encoding: byte0=0xfd, byte1 = reg_b<<4|reg_a, byte2 = subop4<<4 | 0.
 
-:and reg_a, reg_b  is op8=0xfd ; reg_a & reg_b ; subop_lo=0x4 & subop_hi=0x0 {
-    local res:4 = reg_a & reg_b;
+:and reg_b, reg_a  is op8=0xfd ; reg_a & reg_b ; subop_lo=0x4 & subop_hi=0x0 {
+    local res:4 = reg_b & reg_a;
     Cf = 0; Of = 0;
     Sf = res s< 0; Zf = res == 0;
-    reg_a = res;
+    reg_b = res;
 }
-:or  reg_a, reg_b  is op8=0xfd ; reg_a & reg_b ; subop_lo=0x5 & subop_hi=0x0 {
-    local res:4 = reg_a | reg_b;
+:or  reg_b, reg_a  is op8=0xfd ; reg_a & reg_b ; subop_lo=0x5 & subop_hi=0x0 {
+    local res:4 = reg_b | reg_a;
     Cf = 0; Of = 0;
     Sf = res s< 0; Zf = res == 0;
-    reg_a = res;
+    reg_b = res;
 }
-:xor reg_a, reg_b  is op8=0xfd ; reg_a & reg_b ; subop_lo=0x6 & subop_hi=0x0 {
-    local res:4 = reg_a ^ reg_b;
+:xor reg_b, reg_a  is op8=0xfd ; reg_a & reg_b ; subop_lo=0x6 & subop_hi=0x0 {
+    local res:4 = reg_b ^ reg_a;
     Cf = 0; Of = 0;
     Sf = res s< 0; Zf = res == 0;
-    reg_a = res;
+    reg_b = res;
 }
 
 # Three-register bitwise (byte0=0xff, byte2 subop_lo selects op):
@@ -1043,14 +1043,14 @@ szSuf: "b32" is sz=2  { }
 # subop_lo (byte2 bits 0-3) selects the op.
 # ----------------------------------------------------------------------------
 
-:bset reg_a, reg_b  is op8=0xfd ; reg_a & reg_b ; subop_lo=0x9 & subop_hi=0x0 {
-    reg_a = reg_a | (1 << reg_b);
+:bset reg_b, reg_a  is op8=0xfd ; reg_a & reg_b ; subop_lo=0x9 & subop_hi=0x0 {
+    reg_b = reg_b | (1 << reg_a);
 }
-:bclr reg_a, reg_b  is op8=0xfd ; reg_a & reg_b ; subop_lo=0xa & subop_hi=0x0 {
-    reg_a = reg_a & ~(1 << reg_b);
+:bclr reg_b, reg_a  is op8=0xfd ; reg_a & reg_b ; subop_lo=0xa & subop_hi=0x0 {
+    reg_b = reg_b & ~(1 << reg_a);
 }
-:btgl reg_a, reg_b  is op8=0xfd ; reg_a & reg_b ; subop_lo=0xb & subop_hi=0x0 {
-    reg_a = reg_a ^ (1 << reg_b);
+:btgl reg_b, reg_a  is op8=0xfd ; reg_a & reg_b ; subop_lo=0xb & subop_hi=0x0 {
+    reg_b = reg_b ^ (1 << reg_a);
 }
 
 # ----------------------------------------------------------------------------

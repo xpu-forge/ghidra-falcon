@@ -55,20 +55,20 @@
 # mulu / muls / sext - reg, reg (byte0=0xfd, byte2 subop_lo selects).
 #   subop_lo 0x0 mulu   0x1 muls   0x2 sext
 # ----------------------------------------------------------------------------
-:mulu reg_a, reg_b   is op8=0xfd ; reg_a & reg_b ; subop_lo=0x0 & subop_hi=0x0 {
-    local m1:4 = zext(reg_a:2);
-    local m2:4 = zext(reg_b:2);
-    reg_a = m1 * m2;
+:mulu reg_b, reg_a   is op8=0xfd ; reg_a & reg_b ; subop_lo=0x0 & subop_hi=0x0 {
+    local m1:4 = zext(reg_b:2);
+    local m2:4 = zext(reg_a:2);
+    reg_b = m1 * m2;
 }
-:muls reg_a, reg_b   is op8=0xfd ; reg_a & reg_b ; subop_lo=0x1 & subop_hi=0x0 {
-    local m1:4 = sext(reg_a:2);
-    local m2:4 = sext(reg_b:2);
-    reg_a = m1 * m2;
+:muls reg_b, reg_a   is op8=0xfd ; reg_a & reg_b ; subop_lo=0x1 & subop_hi=0x0 {
+    local m1:4 = sext(reg_b:2);
+    local m2:4 = sext(reg_a:2);
+    reg_b = m1 * m2;
 }
-:sext reg_a, reg_b   is op8=0xfd ; reg_a & reg_b ; subop_lo=0x2 & subop_hi=0x0 {
-    local sh:4 = 31 - (reg_b & 0x1f);
-    reg_a = (reg_a << sh) s>> sh;
-    Sf = (reg_a s< 0); Zf = (reg_a == 0);
+:sext reg_b, reg_a   is op8=0xfd ; reg_a & reg_b ; subop_lo=0x2 & subop_hi=0x0 {
+    local sh:4 = 31 - (reg_a & 0x1f);
+    reg_b = (reg_b << sh) s>> sh;
+    Sf = (reg_b s< 0); Zf = (reg_b == 0);
 }
 
 # ----------------------------------------------------------------------------
