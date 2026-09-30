@@ -340,3 +340,111 @@ def test_register_operands_and_their_order_match_envydis(variant):
     assert not bad, (
         f"{variant}: {len(bad)} operand-order/selection conflicts, "
         f"first 10: {bad[:10]}")
+
+
+# ---------------------------------------------------------------------------
+# The multi-register stack family: semantics, not decode.
+#
+# envydis carries no semantics for these, so a differential against it cannot
+# say anything about them -- both readings of `mpush $rN` produce the same
+# mnemonic and the same length. The p-code is where the claim lives, and it is
+# worth asserting here rather than only in a downstream firmware test: a wrong
+# count or a wrong order still balances sp, so neither crashes.
+# ---------------------------------------------------------------------------
+
+def _ops(ctx, hexbytes):
+    """The p-code of the FIRST instruction in `hexbytes`, and only that.
+
+    pypcode translates as much of the buffer as it can, so trailing bytes decode
+    as further instructions whose ops would otherwise be mixed in -- which is
+    how a 3-byte form fed 4 bytes picks up a second `sext` and defeats an
+    ordering assertion. Each instruction opens with an IMARK; stop at the
+    second.
+    """
+    ops = [pypcode.PcodePrettyPrinter.fmt_op(o)
+           for o in ctx.translate(bytes.fromhex(hexbytes), base_address=0).ops]
+    marks = [i for i, o in enumerate(ops) if o.startswith("IMARK")]
+    return ops[:marks[1]] if len(marks) > 1 else ops
+
+
+@pytest.mark.parametrize("hexbytes,highest", [
+    ("f902", 0),    # mpush $r0 -- one word, not zero
+    ("f912", 1),
+    ("f932", 3),
+    ("f982", 8),    # the form every framed function in GP102 FECS opens with
+    ("f9f2", 15),
+])
+def test_mpush_saves_r0_through_the_named_register(ctx, hexbytes, highest):
+    """The operand names the HIGHEST register saved, so N+1 words go down.
+
+    `mpush $r0` saving nothing would leave a leaf function free to clobber the
+    caller's r0, and GP102 FECS has functions that open `mpush $r0` and then
+    immediately write r0.
+    """
+    ops = _ops(ctx, hexbytes)
+    words = highest + 1
+    assert f"sp = sp - {hex(words * 4)}" in ops, (
+        f"expected sp to drop by {words} words, got {ops[:2]}")
+    stored = {o.split("= ")[-1] for o in ops if o.startswith("*[dmem]")}
+    assert stored == {f"r{i}" for i in range(words)}, (
+        f"stored {sorted(stored)}")
+
+
+@pytest.mark.parametrize("hexbytes,highest", [
+    ("fb10", 1),
+    ("fb30", 3),
+    ("fb80", 8),
+])
+def test_mpop_mirrors_mpush(ctx, hexbytes, highest):
+    ops = _ops(ctx, hexbytes)
+    words = highest + 1
+    assert f"sp = sp + {hex(words * 4)}" in ops
+    loaded = {o.split(" = ")[0] for o in ops if "*[dmem]" in o and o.startswith("r")}
+    assert loaded == {f"r{i}" for i in range(words)}, f"loaded {sorted(loaded)}"
+
+
+@pytest.mark.parametrize("hexbytes", [
+    "fb130800",      # mpopaddret $r1 0x8,  simm16 form
+    "fb150800",      # mpopaddret $r1 0x8,  simm8 form
+    "fb832000",      # mpopaddret $r8 0x20, the shape at FECS 0x2876
+])
+def test_mpopaddret_reclaims_the_frame_before_taking_the_return_address(
+        ctx, hexbytes):
+    """The immediate is the callee's local frame, and it sits *under* the
+    return address.
+
+    Every `mpopaddret $rN imm` in GP102 FECS is paired with a prologue that
+    opens `add $sp -imm` and then `mpush $rN`, so the stack from the top reads:
+    saved registers, frame, return address. Applying the immediate after the
+    return address has been popped reads the return from inside the frame --
+    which balances sp either way, so the only symptom is returning to the wrong
+    place.
+
+    The assertion is on p-code order: the sign-extended immediate has to be
+    added to sp before the load that produces the RETURN operand.
+    """
+    ops = _ops(ctx, hexbytes)
+    ret = [o for o in ops if o.startswith("return ")]
+    assert len(ret) == 1, f"expected one return, got {ret}"
+    target = ret[0].split("return ", 1)[1].strip()
+    load = [i for i, o in enumerate(ops)
+            if o.startswith(target) and "*[dmem]" in o]
+    assert len(load) == 1, f"return operand {target} not loaded once: {ops}"
+    sext = [i for i, o in enumerate(ops) if "sext(" in o]
+    assert sext, f"the immediate is never applied: {ops}"
+    assert max(sext) < load[0], (
+        "the immediate is applied after the return address is taken, so the "
+        f"return comes out of the local frame:\n  " + "\n  ".join(ops))
+
+
+@pytest.mark.parametrize("hexbytes", ["fb120800", "fb140800", "fb822000"])
+def test_mpopadd_applies_its_immediate_and_takes_no_return(ctx, hexbytes):
+    """The non-returning form: pop, then reclaim. No RETURN at all.
+
+    The control for the test above -- it shows the ordering assertion is about
+    where the return address comes from, not merely that a sext appears.
+    """
+    ops = _ops(ctx, hexbytes)
+    assert not [o for o in ops if o.startswith("return ")], (
+        f"mpopadd must not return: {ops}")
+    assert [o for o in ops if "sext(" in o], f"immediate not applied: {ops}"
