@@ -22,9 +22,25 @@ This module is AGPL-3.0-or-later; see LICENSE.
 
 ## Validation status
 
-This module is **not** fully validated against a reference disassembler.
-Encodings marked UNVALIDATED in the README and in `docs/opcodes.csv` are
-best-effort interpretations and should be treated as such.
+**Decode** is validated against `envydis` across the whole byte0 × byte1 space
+for both variants — 65536 sequences each, compared on mnemonic, instruction
+length and operand selection. That is a strong check and it is the one a
+reference disassembler can give.
+
+**Semantics are not validated by it**, because envydis has none: it decodes and
+prints, and two different readings of an instruction's effect produce the same
+listing. Where vendor documentation specifies an effect, the constructor follows
+it and cites the file. Where it does not — the multi-register stack family has
+no upstream documentation at all — the semantics are *derived from shipped
+firmware*, the derivation is written next to the constructor, and it is pinned
+twice: by p-code assertions in `tests/test_pypcode_vs_envydis.py` and by a
+conformance firmware in the downstream rehost that computes an independently
+derivable answer.
+
+Derived semantics have been wrong here before and corrected; see the header of
+`data/languages/falcon_stack.sinc` for a worked example, including how the first
+derivation went wrong and what made the second one safe. Treat anything marked
+as derived as a claim with evidence attached, not as documentation.
 
 ## Contributing
 

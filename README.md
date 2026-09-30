@@ -5,13 +5,25 @@ A Ghidra processor module for disassembling **NVIDIA Falcon** (FUC)
 firmware - the 32-bit little-endian custom-ISA microcontroller embedded in
 NVIDIA GPUs.
 
-**Status: M1 sized-arith family.** ~75 ALU
-constructors plus memory/flow/io/crypt/misc, all sourced from
-[envytools](https://github.com/envytools/envytools) `envydis/fuc.c`. Both
-fuc4 and fuc5 variants compile cleanly via `sleigh -a data/languages`.
-Reference oracle (`envydis`) is documented in `DEVELOPMENT.md`. No
-real-firmware decode-coverage diff yet — `tests/corpus/` is empty pending
-firmware-blob access. See `PLAN.md` for M2–M5.
+**Status: both variants execute real firmware.** fuc4 and fuc5 compile via
+`sleigh -a data/languages` and both run shipped NVIDIA microcode under an
+emulator, taking interrupts into the firmware's own handlers. Encodings come
+from [envytools](https://github.com/envytools/envytools) `envydis/falcon.c` and
+the Falcon documentation in `envytools/docs/hw/falcon`; where those are silent
+or ambiguous, from shipped firmware, with the derivation recorded next to the
+constructor.
+
+**How far the validation goes, and where it stops.** Decode is checked against
+envydis over the whole byte0 × byte1 space — 65536 sequences per variant,
+comparing mnemonic, instruction *length* and operand selection, because a wrong
+length desynchronises everything after it and a wrong operand role decodes
+identically. Semantics cannot be checked that way: envydis has none. Those are
+pinned two ways — p-code assertions here for the families with no upstream
+documentation at all (the multi-register stack ops), and a conformance firmware
+downstream in `halucinator` that computes an independently derivable answer and
+checks every word of it. `tests/corpus/` is empty on purpose; firmware is not
+vendored, and the corpus sweep over 28 `gr` images Maxwell→Turing lives with the
+rehost that has somewhere to run them.
 
 ## What is Falcon?
 
@@ -167,9 +179,18 @@ Expected output: `2 languages successfully compiled`.
 python3 -m pytest tests/
 ```
 
-`test_sleigh_compile.py` invokes `sleigh -a data/languages` and asserts
-both variants compile; `test_decode_coverage.py` exercises the opcode
-table loader against a synthetic blob built from M1 sized-arith opcodes.
+69 tests, in four files:
+
+- `test_sleigh_compile.py` — `sleigh -a data/languages` compiles both variants.
+- `test_decode_coverage.py` — the opcode table loader, and the coverage of it.
+- `test_envydis_validation.py` — mnemonics agree with what envydis emits.
+- `test_pypcode_vs_envydis.py` — the differential proper: the byte0 × byte1
+  sweep on mnemonic, length and operand selection, plus p-code assertions for
+  the semantics envydis cannot arbitrate.
+
+The tests skip what they have no tool for. Set `FALCON_REQUIRE_TOOLS=1` to turn
+those skips into failures, which is what CI does — otherwise a missing Ghidra or
+envydis reads as a green run over nothing.
 
 ## How to extend
 

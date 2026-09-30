@@ -2,11 +2,25 @@
 
 ## Status
 
-M2 in progress. Both `falcon_fuc4.slaspec` and
-`falcon_fuc5.slaspec` compile cleanly via `sleigh -a data/languages`.
-M1 (sized-arithmetic family) is complete. M2 (encoding completeness for
-fuc4 + fuc5) lands in this phase. M3 onwards is blocked on firmware-blob
-acquisition for ground-truth diff against `envydis -V fuc5`.
+**M1-M3 are done, and the milestone detail below is kept as a record of how
+the encodings were enumerated rather than as a plan.**
+
+Where things actually stand: both variants compile and both *execute* shipped
+NVIDIA microcode under an emulator. The ground-truth diff M3 was waiting on is
+in place and went further than a line-by-line listing comparison -- it sweeps
+the whole byte0 x byte1 space, 65536 sequences per variant, comparing mnemonic,
+instruction length and operand selection against envydis. The firmware-blob
+blocker is gone: images are fetched from linux-firmware rather than vendored,
+and the corpus sweep over 28 `gr` images Maxwell-Turing runs in the downstream
+rehost, which has somewhere to execute them.
+
+What M3 did not cover, and could not: semantics. envydis decodes and prints, so
+it cannot arbitrate what an instruction *does*, and two readings of an effect
+give the same listing. That gap is filled by p-code assertions in
+`tests/test_pypcode_vs_envydis.py` for the families with no upstream
+documentation, and by a conformance firmware downstream that computes an
+independently derivable answer. It is also where the real defects have been --
+see the header of `data/languages/falcon_stack.sinc`.
 
 ## Production target
 
