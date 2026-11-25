@@ -82,7 +82,7 @@ ghidra-falcon/
 ├── data/languages/             # SLEIGH module
 │   ├── falcon.ldefs            # variant registry (fuc4, fuc5)
 │   ├── falcon.pspec            # processor spec
-│   ├── falcon.cspec            # compiler spec (placeholder ABI)
+│   ├── falcon.cspec            # compiler spec (observed fuc5 ABI: args r10-r15, ret r10)
 │   ├── falcon_base.sinc        # registers, address spaces, pcodeops, tokens
 │   ├── falcon_alu.sinc         # M1: sized add/adc/sub/sbb/shl/shr/sar/and/or/xor/not/...
 │   ├── falcon_memory.sinc      # ld/st/push/pop/add-sp/mov-sreg

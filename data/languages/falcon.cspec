@@ -23,33 +23,41 @@
   <stackpointer register="sp" space="ram"/>
 
   <!--
-    NVIDIA Falcon firmware is built with a proprietary toolchain (a derivative
-    of LLVM/GCC, internal to NVIDIA). There is no published ABI. This default
-    prototype is a placeholder so the decompiler has somewhere to bind
-    arguments and return values; refine as conventions are observed.
-
-    Common patterns seen in disassembled Falcon firmware:
-      - Args passed in $r0..$r3, additional args on stack
-      - Return value in $r0
+    NVIDIA Falcon firmware is built with a proprietary toolchain; there is no
+    published ABI. The default prototype below is the convention observed in
+    NVIDIA's compiled fuc5 firmware (checked on the public linux-firmware
+    image nvidia/tu102/sec2/image.bin, 217 functions, 555 call sites):
+      - arguments in $r10, $r11, $r12, $r13, $r14, $r15, then the stack
+        (call sites load $r10 most often, then $r11, $r12, $r13)
+      - return value in $r10
+      - $r0..$r9 preserved by the callee: prologues save $r0..$rN with
+        `mpush $rN` (N <= 8 in that image, never $r10 or above) and restore
+        them with `mpopret` / `mpopaddret`
       - $sp grows downward
-      - $r15 sometimes used as scratch / link inside trampolines
+    Under the earlier placeholder ($r0..$r3 in, $r0 out), callee-saved
+    registers looked like parameters and every return value was lost.
   -->
   <default_proto>
     <prototype name="__falcon_call" extrapop="0" stackshift="0">
       <input>
-        <pentry minsize="1" maxsize="4"><register name="r0"/></pentry>
-        <pentry minsize="1" maxsize="4"><register name="r1"/></pentry>
-        <pentry minsize="1" maxsize="4"><register name="r2"/></pentry>
-        <pentry minsize="1" maxsize="4"><register name="r3"/></pentry>
+        <pentry minsize="1" maxsize="4"><register name="r10"/></pentry>
+        <pentry minsize="1" maxsize="4"><register name="r11"/></pentry>
+        <pentry minsize="1" maxsize="4"><register name="r12"/></pentry>
+        <pentry minsize="1" maxsize="4"><register name="r13"/></pentry>
+        <pentry minsize="1" maxsize="4"><register name="r14"/></pentry>
+        <pentry minsize="1" maxsize="4"><register name="r15"/></pentry>
         <pentry minsize="1" maxsize="500" align="4">
           <addr offset="0" space="stack"/>
         </pentry>
       </input>
       <output>
-        <pentry minsize="1" maxsize="4"><register name="r0"/></pentry>
+        <pentry minsize="1" maxsize="4"><register name="r10"/></pentry>
       </output>
       <unaffected>
         <register name="sp"/>
+        <register name="r0"/><register name="r1"/><register name="r2"/><register name="r3"/>
+        <register name="r4"/><register name="r5"/><register name="r6"/><register name="r7"/>
+        <register name="r8"/><register name="r9"/>
       </unaffected>
     </prototype>
   </default_proto>
