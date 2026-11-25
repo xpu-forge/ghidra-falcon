@@ -39,7 +39,7 @@ define alignment=1;
 define space ram      type=ram_space size=4 default;   # IMEM - code
 define space dmem     type=ram_space size=4;           # DMEM - data (Harvard)
 define space io       type=ram_space size=4;           # engine MMIO
-define space register type=ram_space size=4;
+define space register type=register_space size=4;
 
 # ----------------------------------------------------------------------------
 # General-purpose registers $r0..$r15 (32-bit)

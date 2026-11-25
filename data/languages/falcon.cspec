@@ -15,12 +15,20 @@
     <double_size value="8"/>
   </data_organization>
 
+  <!--
+    Falcon is Harvard: code in IMEM (ram), data and the stack in DMEM (dmem).
+    dmem must be global, or the decompiler treats every fixed DMEM address as
+    private and deletes stores to it as dead (no global write survived on the
+    public tu102 SEC2 image before this).
+  -->
   <global>
     <range space="ram"/>
+    <range space="dmem"/>
     <range space="io"/>
   </global>
 
-  <stackpointer register="sp" space="ram"/>
+  <!-- push/pop, mpush/mpop and call/ret all access D[$sp], so the stack is in dmem -->
+  <stackpointer register="sp" space="dmem"/>
 
   <!--
     NVIDIA Falcon firmware is built with a proprietary toolchain; there is no
@@ -33,12 +41,21 @@
       - $r0..$r9 preserved by the callee: prologues save $r0..$rN with
         `mpush $rN` (N <= 8 in that image, never $r10 or above) and restore
         them with `mpopret` / `mpopaddret`
-      - $sp grows downward
+      - $sp grows downward; call pushes the return address (4 bytes) and
+        mpopret/mpopaddret pop it, hence extrapop = stackshift = 4 and stack
+        arguments start at $sp+4 on entry
+      - argument registers are not filled in order: a call may set $r13
+        without $r10..$r12 (tu102 SEC2 0x28 passes a local's address in $r13
+        alone), so the prototype uses strategy="register". Under the default
+        strategy such an argument was ignored, the local looked private and
+        a reachable block was deleted. With this strategy a call lists only
+        the argument registers it sets, so the position shown is not
+        necessarily the register number.
     Under the earlier placeholder ($r0..$r3 in, $r0 out), callee-saved
     registers looked like parameters and every return value was lost.
   -->
   <default_proto>
-    <prototype name="__falcon_call" extrapop="0" stackshift="0">
+    <prototype name="__falcon_call" extrapop="4" stackshift="4" strategy="register">
       <input>
         <pentry minsize="1" maxsize="4"><register name="r10"/></pentry>
         <pentry minsize="1" maxsize="4"><register name="r11"/></pentry>
@@ -47,7 +64,7 @@
         <pentry minsize="1" maxsize="4"><register name="r14"/></pentry>
         <pentry minsize="1" maxsize="4"><register name="r15"/></pentry>
         <pentry minsize="1" maxsize="500" align="4">
-          <addr offset="0" space="stack"/>
+          <addr offset="4" space="stack"/>
         </pentry>
       </input>
       <output>
