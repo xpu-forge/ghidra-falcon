@@ -40,6 +40,6 @@ First tagged release. Built against Ghidra 12.0.4.
 - Ghidra download checked against its published SHA-256. Actions pinned to
   commit SHAs. envytools reference pinned to a commit.
 - Releases run the full CI suite first, then publish the ZIP, a CycloneDX SBOM,
-  SHA256SUMS and a build-provenance attestation.
+  SHA256SUMS, plus a build-provenance attestation once the repository is public.
 - Licence: AGPL-3.0-or-later, with a commercial option. Contributions need DCO
   sign-off.

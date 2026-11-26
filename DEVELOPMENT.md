@@ -112,7 +112,8 @@ Ghidra install with `support/sleigh` (otherwise the test skips).
 
 `.github/workflows/release.yml` runs on `v*` tags. It calls `ci.yml` on the
 tagged commit, and only if that passes builds the extension ZIP, a CycloneDX
-SBOM and SHA256SUMS, attests their provenance, and creates a GitHub release
+SBOM and SHA256SUMS, attests their provenance (public repository only;
+GitHub refuses attestations for private repositories), and creates a GitHub release
 whose body is `RELEASE_NOTES.md` followed by GitHub's generated notes.
 
 ### Cutting a release
@@ -120,4 +121,4 @@ whose body is `RELEASE_NOTES.md` followed by GitHub's generated notes.
 1. Update `CHANGELOG.md` and `RELEASE_NOTES.md` on a PR; merge it.
 2. Tag the merge commit: `git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`.
 3. Check the release has the ZIP, `sbom.json`, `SHA256SUMS`, and that
-   `gh attestation verify` passes on the ZIP.
+   once the repository is public, `gh attestation verify` passes on the ZIP.
