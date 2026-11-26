@@ -24,8 +24,9 @@ binary input and should be used with the same caution as any binary analysis
 tool.
 
 ### Input Handling
-- The loader processes container headers and section data from untrusted files
-- Malformed inputs are handled gracefully (try/catch, bounds checking)
+- Images are loaded by Ghidra's own raw-binary loader; this module adds no
+  container parser
+- Module code reads program bytes only through Ghidra's bounds-checked Memory API
 - No network access or external service calls during loading/analysis
 - All processing is local and sandboxed within Ghidra's JVM
 

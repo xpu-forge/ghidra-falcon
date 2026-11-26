@@ -4,16 +4,22 @@
 
 | Component   | Version | Source                 | Verification     |
 | ----------- | ------- | ---------------------- | ---------------- |
-| Ghidra SDK  | 12.0.4  | NSA GitHub releases    | SHA256 checksum  |
+| Ghidra SDK  | 12.0.4  | NSA GitHub releases    | SHA256 checked in CI and release |
+| envytools   | f102b82 | GitHub (tests only)    | Pinned commit    |
 | Java        | 21+     | Eclipse Temurin        | GPG signed       |
 | Gradle      | 8.5+    | gradle.org             | SHA256 checksum  |
 
 ## Build Process
 
-1. Source code is hosted on GitHub with branch protection on `main`.
-2. CI builds use GitHub Actions with pinned action versions.
-3. Release artifacts include SHA256SUMS and a CycloneDX SBOM.
-4. No external Maven/Gradle dependencies beyond the Ghidra framework.
+1. Source code is hosted on GitHub; changes land on `main` through pull
+   requests with DCO sign-off.
+2. GitHub Actions are pinned to full commit SHAs (the tag is noted beside
+   each).
+3. A `v*` tag runs the full CI suite on the tagged commit; the release job
+   runs only if it passes.
+4. Release artifacts: the extension ZIP, a CycloneDX SBOM (`sbom.json`),
+   `SHA256SUMS` over both, and a GitHub build-provenance attestation.
+5. No external Maven/Gradle dependencies beyond the Ghidra framework.
 
 ## Verification
 
@@ -23,8 +29,11 @@ To verify a release:
 # Download release ZIP and SHA256SUMS
 sha256sum -c SHA256SUMS
 
-# Verify SBOM
-cat sbom.json | python3 -m json.tool
+# Verify the build provenance (GitHub CLI)
+gh attestation verify ghidra_*_ghidra-falcon.zip --repo xpu-forge/ghidra-falcon
+
+# Inspect the SBOM
+python3 -m json.tool sbom.json
 ```
 
 ## Reproducibility
