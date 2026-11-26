@@ -12,5 +12,4 @@ Ghidra 12.0.4.
   *Decompiler model* in the README for what that does and does not show.
 
 Install with **File > Install Extensions**. The ZIP also contains the jar,
-which emulation needs. Verify a download with `sha256sum -c SHA256SUMS` and
-`gh attestation verify <zip> --repo xpu-forge/ghidra-falcon`.
+which emulation needs. Verify a download with `sha256sum -c SHA256SUMS`.

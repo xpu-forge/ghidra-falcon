@@ -31,7 +31,8 @@ Ghidra's sandboxed JVM environment.
   commit SHAs; the envytools reference used by the tests is pinned to a
   commit.
 - **Release artefacts**: every release carries a CycloneDX SBOM,
-  SHA256SUMS and a GitHub build-provenance attestation, and is only
+  SHA256SUMS (and a GitHub build-provenance attestation once the
+  repository is public), and is only
   published after the full CI suite passes on the tagged commit.
 
 ### Information Disclosure (Low Risk)
