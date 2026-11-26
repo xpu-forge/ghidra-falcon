@@ -9,7 +9,8 @@
 # RISC-V module for those images.  Falcon is NOT NVIDIA SASS (shader-core
 # ISA); see ghidra-cuda for SASS.
 #
-# Canonical opcode reference: envytools envydis/falcon.c
+# Cross-check reference (see PROVENANCE.md):
+# envytools envydis/falcon.c
 #   https://github.com/envytools/envytools/blob/master/envydis/falcon.c
 # Documentation: https://envytools.readthedocs.io/en/latest/hw/falcon/
 # Calling convention background: https://0x04.net/~mwk/Falcon.html

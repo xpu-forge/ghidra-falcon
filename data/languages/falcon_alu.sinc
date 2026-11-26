@@ -1104,7 +1104,7 @@ szSuf: "b32" is sz=2  { }
 }
 
 # ============================================================================
-# M2c — additional encoding completeness from envytools falcon.c.
+# M2c — additional encodings, cross-checked against envytools falcon.c.
 #
 # Adds: tabm 0xf0/0xf1 sub-opcode-encoded reg+imm family (mulu/muls/sext/
 # sethi/and/or/xor/bset/bclr/btgl imm8 and imm16 forms), tabm 0xff 3-reg

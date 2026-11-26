@@ -2,11 +2,11 @@
 
 Falcon is the 32-bit little-endian custom-ISA microcontroller embedded in
 NVIDIA GPUs (PMU, SEC2, video engines, GSP pre-Hopper).  Instruction
-width is variable, 2 to 6 bytes long.  The canonical open-source
-reference is `envydis/falcon.c` in
-[envytools](https://github.com/envytools/envytools); this document is a
-distilled summary of that reference, oriented to the SLEIGH constructors
-in `data/languages/falcon_*.sinc`.
+width is variable, 2 to 6 bytes long.  This document describes the
+encodings as implemented by the SLEIGH constructors in
+`data/languages/falcon_*.sinc`.  Table and row names such as `tabsi` refer to
+`envydis/falcon.c` in [envytools](https://github.com/envytools/envytools),
+the reference disassembler the encodings are cross-checked against.
 
 ## Instruction width
 

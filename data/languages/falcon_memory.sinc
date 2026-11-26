@@ -172,7 +172,7 @@ SregB: "tstatus" is reg_b=0xc { export tstatus; }
 }
 
 # ============================================================================
-# M2c — additional load/store encodings from envytools falcon.c.
+# M2c — additional load/store encodings, cross-checked against envytools falcon.c.
 #
 # Adds:
 #   - tabsi 0x20 sized st DATAR, REG2     (F_FUC5P, 2-byte)  — falcon.c:380

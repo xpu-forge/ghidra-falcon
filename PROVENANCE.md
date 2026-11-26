@@ -16,6 +16,13 @@ reader's benefit and to acknowledge the work.
 - [envytools](https://github.com/envytools/envytools) — MIT
 - [`marysaka/ghidra_falcon`](https://github.com/marysaka/ghidra_falcon) — ISC
 
+## Citations
+
+Constructor comments of the form `falcon.c:tab<name>:<line>`, the `source`
+column of `docs/opcodes.csv`, and the row references in `PLAN.md` and
+`docs/ENCODING.md` name the envydis row that an encoding was checked
+against. They record where to look to verify a decode.
+
 ## Licence
 
 This module is AGPL-3.0-or-later; see LICENSE.

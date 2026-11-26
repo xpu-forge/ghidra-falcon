@@ -92,7 +92,7 @@
 }
 
 # ============================================================================
-# M2c — additional misc encodings from envytools envydis/falcon.c.
+# M2c — additional misc encodings, cross-checked against envytools envydis/falcon.c.
 #
 # Adds:
 #   - tabm 0xf9 subop 0x2: mpush reg (F_FUC5P)             — falcon.c:613
