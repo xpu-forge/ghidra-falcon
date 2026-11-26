@@ -35,13 +35,29 @@ jobs:
 
       - name: Download Ghidra
         run: |
+          # Outside the checkout: buildExtension zips the whole project directory,
+          # so a Ghidra unpacked here ends up inside the extension.
+          cd "$RUNNER_TEMP"
           wget -q "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.0.4_build/ghidra_12.0.4_PUBLIC_20260303.zip" -O ghidra.zip
           echo "$GHIDRA_SHA256  ghidra.zip" | sha256sum -c -
           unzip -q ghidra.zip
-          echo "GHIDRA_INSTALL_DIR=$(pwd)/ghidra_12.0.4_PUBLIC" >> $GITHUB_ENV
+          echo "GHIDRA_INSTALL_DIR=$RUNNER_TEMP/ghidra_12.0.4_PUBLIC" >> $GITHUB_ENV
 
       - name: Build extension
         run: gradle buildExtension
+
+      # The extension is a few hundred KB. Fail rather than publish anything
+      # that picked up a toolchain or a stray archive.
+      - name: Check extension contents
+        run: |
+          z=$(ls dist/*.zip)
+          size=$(stat -c %s "$z")
+          echo "$z: $size bytes"
+          test "$size" -lt 5000000
+          unzip -Z1 "$z" | tee contents.txt
+          grep -q '^ghidra-falcon/lib/ghidra-falcon.jar$' contents.txt
+          grep -q '^ghidra-falcon/data/languages/falcon.cspec$' contents.txt
+          ! grep -E '^ghidra-falcon/(ghidra_|ghidra\.zip)' contents.txt
 
       - name: Generate SBOM
         run: python3 scripts/generate_sbom.py "${GITHUB_REF_NAME#v}" > dist/sbom.json
