@@ -1,7 +1,7 @@
 <!-- Copyright 2026 Christopher Wright; SPDX-License-Identifier: AGPL-3.0-or-later -->
 # Changelog
 
-## 0.1.0 - unreleased
+## 0.1.0 - 2026-11-25
 
 First tagged release. Built against Ghidra 12.0.4.
 
