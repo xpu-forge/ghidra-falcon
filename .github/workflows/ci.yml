@@ -1,17 +1,24 @@
 name: CI
 
+env:
+  # SHA-256 published on the Ghidra_12.0.4_build release page.
+  GHIDRA_SHA256: c3b458661d69e26e203d739c0c82d143cc8a4a29d9e571f099c2cf4bda62a120
+
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  # release.yml calls this so a tag cannot publish a build that has not passed
+  # the same checks as main.
+  workflow_call:
 
 jobs:
   check-format:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
       - name: Install formatters
@@ -28,8 +35,8 @@ jobs:
       matrix:
         ghidra-version: ['12.0.4']
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '21'
@@ -37,6 +44,7 @@ jobs:
       - name: Download Ghidra
         run: |
           wget -q "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${{ matrix.ghidra-version }}_build/ghidra_${{ matrix.ghidra-version }}_PUBLIC_20260303.zip" -O ghidra.zip
+          echo "$GHIDRA_SHA256  ghidra.zip" | sha256sum -c -
           unzip -q ghidra.zip
           echo "GHIDRA_INSTALL_DIR=$(pwd)/ghidra_${{ matrix.ghidra-version }}_PUBLIC" >> $GITHUB_ENV
 
@@ -48,7 +56,7 @@ jobs:
 
       - name: Upload artifact
         continue-on-error: true   # a failed upload must not fail a good build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ghidra-falcon-${{ matrix.ghidra-version }}
           path: dist/*.zip
@@ -59,12 +67,12 @@ jobs:
       matrix:
         ghidra-version: ['12.0.4']
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '21'
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
 
@@ -76,6 +84,7 @@ jobs:
       - name: Download Ghidra
         run: |
           wget -q "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${{ matrix.ghidra-version }}_build/ghidra_${{ matrix.ghidra-version }}_PUBLIC_20260303.zip" -O ghidra.zip
+          echo "$GHIDRA_SHA256  ghidra.zip" | sha256sum -c -
           unzip -q ghidra.zip
           echo "GHIDRA_INSTALL_DIR=$(pwd)/ghidra_${{ matrix.ghidra-version }}_PUBLIC" >> $GITHUB_ENV
 
@@ -86,7 +95,11 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq cmake flex bison libxml2-dev pkg-config
-          git clone --depth 1 https://github.com/envytools/envytools.git /tmp/envytools
+          # Pinned so the reference the differential compares against cannot
+          # move under us between runs.
+          git init -q /tmp/envytools
+          git -C /tmp/envytools fetch -q --depth 1 https://github.com/envytools/envytools.git f102b82381f3f11cee113d16374c87091db039d9
+          git -C /tmp/envytools checkout -q FETCH_HEAD
           cmake -S /tmp/envytools -B /tmp/envytools/build -DCMAKE_BUILD_TYPE=Release
           cmake --build /tmp/envytools/build --target envydis envyas -j"$(nproc)"
           echo "ENVYDIS=/tmp/envytools/build/envydis/envydis" >> $GITHUB_ENV
@@ -106,9 +119,9 @@ jobs:
   security:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Run Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .

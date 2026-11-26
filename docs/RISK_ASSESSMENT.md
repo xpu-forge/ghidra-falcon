@@ -11,10 +11,10 @@ Ghidra's sandboxed JVM environment.
 ## Risk Categories
 
 ### Input Processing (Low Risk)
-- **Firmware loader**: A raw-binary loader (`FalconLoader.java`) reads
-  byte buffers and creates memory blocks.  All reads are bounds-checked
-  by Ghidra's `Memory` API.  Malformed files produce error messages,
-  not crashes.
+- **No custom loader**: images are loaded with Ghidra's own raw-binary
+  loader.  The module's Java code (`FalconAnalyzer`, and the emulator's
+  `FalconEmulateInstructionStateModifier`) reads program bytes only through
+  Ghidra's bounds-checked `Memory` API.
 - **Instruction decoding**: SLEIGH-based decoding is sandboxed within
   Ghidra's framework.  Unknown opcodes produce "UNKNOWN" placeholders
   rather than mis-disassembled instructions.
@@ -26,10 +26,13 @@ Ghidra's sandboxed JVM environment.
 ### Supply Chain (Low Risk)
 - **No external dependencies**: Build depends only on the Ghidra SDK.
 - **No network access**: The module operates entirely offline.
-- **Reproducible builds**: CI builds from source with a pinned Ghidra
-  version.
-- **SBOM provided**: CycloneDX SBOM and SHA256SUMS are emitted with
-  every release.
+- **Pinned inputs**: CI and release download a pinned Ghidra version and
+  check it against the published SHA-256; GitHub Actions are pinned to
+  commit SHAs; the envytools reference used by the tests is pinned to a
+  commit.
+- **Release artefacts**: every release carries a CycloneDX SBOM,
+  SHA256SUMS and a GitHub build-provenance attestation, and is only
+  published after the full CI suite passes on the tagged commit.
 
 ### Information Disclosure (Low Risk)
 - **No telemetry**: The module does not phone home.
@@ -39,7 +42,7 @@ Ghidra's sandboxed JVM environment.
 
 ## Mitigations
 
-1. All memory reads use Ghidra's bounds-checked `Memory.getBytes`.
+1. All memory reads go through Ghidra's bounds-checked `Memory` API.
 2. Falcon's variable-length instruction decode uses SLEIGH's
    length-resolver; an over-long instruction at the end of a block
    produces an "UNKNOWN" rather than a parser crash.
@@ -52,12 +55,17 @@ Ghidra's sandboxed JVM environment.
 
 ## Residual Risk
 
-* The disassembler's output is *advisory*.  Where the spec is
-  incomplete (predicated branches, the rare 6-byte `bra reg, imm16,
-  ne, addr16` form, the fuc5 widened-immediate `mov reg, imm32`),
-  bytes are decoded as `UNKNOWN`.  Analysts must cross-reference
-  against `envydis` or the firmware vendor's own signed reference
-  before concluding behaviour from the Ghidra listing.
+* The disassembler's output is *advisory*.  Decode (mnemonic, length,
+  operand selection) is checked against `envydis` over the whole
+  byte0 x byte1 space for both variants, but semantics are not: where
+  vendor documentation is silent (the multi-register stack family) they
+  are derived from shipped firmware.  Cross-reference the listing
+  against `envydis` before concluding behaviour from it.
+* The decompiler's calling convention is observed, not documented.
+  Decompiled calls show only the argument registers set before the call,
+  so argument positions are not necessarily register numbers; older
+  builds can show `unaff_r*` inputs.  See *Decompiler model* in the
+  README.  Security conclusions should rest on the listing.
 * The crypt coprocessor model intentionally does *not* implement AES
   semantics.  Analysts looking for cryptographic correctness should
   use a separate, audited AES implementation; this module surfaces the

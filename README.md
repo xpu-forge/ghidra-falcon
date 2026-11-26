@@ -82,7 +82,7 @@ ghidra-falcon/
 ├── data/languages/             # SLEIGH module
 │   ├── falcon.ldefs            # variant registry (fuc4, fuc5)
 │   ├── falcon.pspec            # processor spec
-│   ├── falcon.cspec            # compiler spec (observed fuc5 ABI: args r10-r15, ret r10)
+│   ├── falcon.cspec            # compiler spec: args r10-r15, ret r10, stack and globals in DMEM
 │   ├── falcon_base.sinc        # registers, address spaces, pcodeops, tokens
 │   ├── falcon_alu.sinc         # M1: sized add/adc/sub/sbb/shl/shr/sar/and/or/xor/not/...
 │   ├── falcon_memory.sinc      # ld/st/push/pop/add-sp/mov-sreg
@@ -90,6 +90,9 @@ ghidra-falcon/
 │   ├── falcon_io.sinc          # iord/iords/iowr/iowrs engine-MMIO
 │   ├── falcon_crypt.sinc       # fuc5 immediate-mode crypt opcodes
 │   ├── falcon_misc.sinc        # xdwait/xdfence/xcwait/itlb/mulu/muls/...
+│   ├── falcon_stack.sinc       # mpush/mpop/mpopret/mpopadd/mpopaddret (derived semantics)
+│   ├── falcon_fuc4_ext.sinc    # fuc4-only rows
+│   ├── falcon_fuc5_ext.sinc    # fuc5-only rows (mov imm32, ...)
 │   ├── falcon_fuc4.slaspec     # @include topic .sinc files
 │   └── falcon_fuc5.slaspec     # @include topic .sinc files + crypt
 ├── docs/
@@ -115,10 +118,12 @@ ghidra-falcon/
 ├── tests/
 │   ├── conftest.py
 │   ├── test_sleigh_compile.py
-│   └── test_decode_coverage.py
-├── src/main/java/falcon/
-│   ├── FalconAnalyzer.java     # iord/iowr/crypt annotator
-│   └── FalconLoader.java       # placeholder raw loader
+│   ├── test_decode_coverage.py
+│   ├── test_envydis_validation.py
+│   └── test_pypcode_vs_envydis.py
+├── src/main/java/
+│   ├── falcon/FalconAnalyzer.java   # iord/iowr/crypt annotator
+│   └── ghidra/program/emulation/FalconEmulateInstructionStateModifier.java
 ├── PLAN.md                     # M1–M5 milestone roadmap
 ├── DEVELOPMENT.md
 └── build.gradle, ghidra.gradle, settings.gradle, extension.properties
@@ -191,6 +196,28 @@ python3 -m pytest tests/
 The tests skip what they have no tool for. Set `FALCON_REQUIRE_TOOLS=1` to turn
 those skips into failures, which is what CI does — otherwise a missing Ghidra or
 envydis reads as a green run over nothing.
+
+## Decompiler model
+
+`falcon.cspec` describes what shipped fuc5 firmware does, not a published ABI:
+
+- Arguments in `$r10`-`$r15`, return value in `$r10`. Callers often set only
+  the registers a callee reads (tu102 SEC2 passes a pointer in `$r13` alone),
+  so arguments are matched per register rather than filled in order.
+- `call`/`lcall` push the return address onto the DMEM stack and `ret`/`mpopret`
+  pop it; the prototype accounts for those four bytes so the return address
+  is not shown as an argument.
+- DMEM, IMEM and I/O space are global. Stores to fixed DMEM addresses are
+  visible state, not dead stores.
+
+Known limitations:
+
+- A call shows only the argument registers set before it, so positions in the
+  decompiled call are not necessarily register numbers. `f(&local)` may be a
+  callee whose fourth parameter is `$r13`. Use the listing when the slot
+  matters.
+- Older builds (GP102 and GV100 SEC2) read some callee-saved registers
+  without saving them, which shows as `unaff_r*` inputs.
 
 ## How to extend
 
