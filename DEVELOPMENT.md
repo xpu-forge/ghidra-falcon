@@ -8,7 +8,8 @@
   configuration, but a top-level Gradle install is convenient).
 - Python 3.12+ for scripts/tests.
 - A local checkout of [envytools](https://github.com/envytools/envytools)
-  is invaluable - `envyas/fuc.c` is the canonical Falcon opcode reference.
+  is invaluable - `envydis` is the reference disassembler the tests compare
+  against.
 
 ## Layout reminders
 
@@ -65,8 +66,8 @@ This is the loop shared with sister repos (`ghidra-intelgpu`, `ghidra-cuda`,
 
 Useful artifacts and references:
 
-- `envyas/fuc.c` in [envytools](https://github.com/envytools/envytools) -
-  the source of truth for fuc0/fuc3/fuc4/fuc5 opcode tables.
+- `envydis/falcon.c` in [envytools](https://github.com/envytools/envytools) -
+  a reference for cross-checking a decode (see `PROVENANCE.md`).
 - `envydis` - the matching disassembler. Run it over a captured firmware
   blob and diff against Ghidra's output.
 - Firmware on disk: `/lib/firmware/nvidia/<gpu>/{pmu,sec2,gsp}.bin` on Linux

@@ -3,10 +3,10 @@
 ## Primary ISA references
 
 * **envytools** -
-  <https://github.com/envytools/envytools>.  Canonical open-source
-  disassembler and opcode tables for fuc0/fuc3/fuc4/fuc5/fuc6.  The
-  authoritative source consulted while writing this module is
-  `envydis/falcon.c`.
+  <https://github.com/envytools/envytools>.  Open-source disassembler
+  and opcode tables for fuc0/fuc3/fuc4/fuc5/fuc6.  Consulted as a
+  reference and used as the decode oracle in the tests (see
+  `PROVENANCE.md`).
 * **envytools docs** -
   <https://envytools.readthedocs.io/en/latest/hw/falcon/index.html>.
   Higher-level narrative description of the Falcon core, security

@@ -11,9 +11,9 @@
     distinct from CUDA SASS, which runs on the shader cores; see ghidra-cuda
     for SASS.
 
-    Public reference: envytools (https://github.com/envytools/envytools)
-    provides a canonical open-source disassembler and opcode tables for
-    fuc0/fuc3/fuc4/fuc5. This module scaffolds fuc4 and fuc5 (the variants
+    Cross-checked against the envytools
+    (https://github.com/envytools/envytools) disassembler for
+    fuc0/fuc3/fuc4/fuc5. See PROVENANCE.md. This module scaffolds fuc4 and fuc5 (the variants
     that dominate Kepler-through-Ampere firmware images).
 
     Hopper+ moves GSP firmware to a RISC-V core (NV-RISCV). Use Ghidra's

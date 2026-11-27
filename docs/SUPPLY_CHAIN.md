@@ -52,8 +52,7 @@ sha256sum dist/*.zip
 
 ## Prior-art acknowledgement
 
-ghidra-falcon consults the SLEIGH spec of
-[marysaka/ghidra_falcon](https://github.com/marysaka/ghidra_falcon) for cross-validation when an
-envytools opcode is ambiguous.  All opcode encodings in this module
-trace back to the MIT-licensed
-[envytools envydis/falcon.c](https://github.com/envytools/envytools/blob/master/envydis/falcon.c).
+[envytools](https://github.com/envytools/envytools) and
+[marysaka/ghidra_falcon](https://github.com/marysaka/ghidra_falcon) were
+consulted as references, and `envydis` is the decode oracle in the
+tests.  See `PROVENANCE.md`.

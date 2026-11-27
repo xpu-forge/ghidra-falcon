@@ -24,9 +24,9 @@ see the header of `data/languages/falcon_stack.sinc`.
 
 ## Production target
 
-Full fuc4 + fuc5 instruction coverage as published in envytools
-`envydis/falcon.c` (the canonical open-source opcode table, referenced
-inline below by `falcon.c:tab<name>:<line>`). "Production" means every
+Full fuc4 + fuc5 instruction coverage, measured against the opcode rows of
+envytools `envydis/falcon.c` (the reference disassembler, cited inline below
+by `falcon.c:tab<name>:<line>` as a cross-reference). "Production" means every
 constructor row in `tabsi` / `tabm` / `tabcocmd` that carries
 `F_FUC4P`, `F_FUC5P`, `F_FUC3P`, `F_FUCOLD`, or no fmask, mapped to
 a SLEIGH constructor with semantics — excluding only `F_FUC0`-only
@@ -73,7 +73,7 @@ the milestone is marked complete:
   cd envytools && cmake -B build && make -C build envydis
   ```
   prereqs: `brew install cmake flex bison`.
-- Encoding source-of-truth: `envydis/falcon.c` in envytools.
+- Cross-check reference for encodings: `envydis/falcon.c` in envytools.
 - Test corpus location: `tests/corpus/` — currently empty; populate from
   `/lib/firmware/nvidia/<gpu>/{pmu,sec2,gsp}.bin` on a Linux system with
   the proprietary NVIDIA driver, or from VBIOS extraction via nvbios.
@@ -191,8 +191,8 @@ the milestone is marked complete:
 
 - Prior art: `marysaka/ghidra_falcon` is the production-quality
   reference. The structure is parallel by
-  convention but the SLEIGH content here is sourced fresh from envytools
-  `falcon.c`.
+  convention but the SLEIGH content here is
+  cross-checked against envytools `envydis`.
 - Hopper+ GSP firmware is RISC-V (NV-RISCV), not Falcon — out of scope
   for this repo. Use Ghidra's mainline RISC-V module for those images.
 - The opcode-table file in envytools is named `falcon.c`, not `fuc.c`.

@@ -215,7 +215,7 @@ Abs24Target: imm24  is imm24 { export *:4 imm24; }
 }
 
 # ============================================================================
-# M2c — additional 0xf4 sub-opcode rows from envytools falcon.c.
+# M2c — additional 0xf4 sub-opcode rows, cross-checked against envytools falcon.c.
 #
 # The byte0=0xf4 table is sub-op-encoded in byte1 low nibble.  Subops
 # already covered in M1 (predicated bra T(p), call PCREL16) are skipped.

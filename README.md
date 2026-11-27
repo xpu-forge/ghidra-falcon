@@ -7,11 +7,11 @@ NVIDIA GPUs.
 
 **Status: both variants execute real firmware.** fuc4 and fuc5 compile via
 `sleigh -a data/languages` and both run shipped NVIDIA microcode under an
-emulator, taking interrupts into the firmware's own handlers. Encodings come
-from [envytools](https://github.com/envytools/envytools) `envydis/falcon.c` and
-the Falcon documentation in `envytools/docs/hw/falcon`; where those are silent
-or ambiguous, from shipped firmware, with the derivation recorded next to the
-constructor.
+emulator, taking interrupts into the firmware's own handlers. The SLEIGH was
+cross-checked against [envytools](https://github.com/envytools/envytools)'
+`envydis`; where documentation is silent, behaviour is derived from shipped
+firmware and the derivation is recorded next to the constructor. See
+[PROVENANCE.md](PROVENANCE.md).
 
 **How far the validation goes, and where it stops.** Decode is checked against
 envydis over the whole byte0 × byte1 space — 65536 sequences per variant,
@@ -66,9 +66,9 @@ with - and being able to evolve them together - is worth the duplication.
 
 ## ISA references
 
-- **[envytools](https://github.com/envytools/envytools)** - canonical
-  open-source disassembler and opcode tables. `envyas/fuc.c` is the authority
-  consulted while writing this module.
+- **[envytools](https://github.com/envytools/envytools)** - open-source
+  disassembler and Falcon documentation. Consulted as a reference and used as
+  the decode oracle in the tests.
 - **NVIDIA Open GPU Kernel Modules** - https://github.com/NVIDIA/open-gpu-kernel-modules
   ships GSP firmware blobs and headers (some with `FUC*` register names).
 - **Nouveau** - https://nouveau.freedesktop.org/ - longest-running open
