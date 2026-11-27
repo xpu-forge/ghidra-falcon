@@ -23,8 +23,8 @@ jar {
 // from a short exclude list, so without these the extension carried the tests,
 // scripts, docs and CI configuration. An installed extension needs only
 // data/ (languages and their compiled .sla), lib/ (the jar, which emulation
-// needs), extension.properties, Module.manifest, LICENSE, README.md and
-// PROVENANCE.md. The compiled .sla files are deliberately NOT excluded: the
+// needs), extension.properties, Module.manifest, LICENSE, README.md,
+// PROVENANCE.md and NOTICE.md. The compiled .sla files are deliberately NOT excluded: the
 // release workflow compiles them before this task runs.
 buildExtension {
     // Development documents and tooling.

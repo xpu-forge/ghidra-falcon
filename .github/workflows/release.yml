@@ -89,6 +89,7 @@ jobs:
           unzip -Z1 "$z" | tee contents.txt
           grep -q '^ghidra-falcon/lib/ghidra-falcon.jar$' contents.txt
           grep -q '^ghidra-falcon/data/languages/falcon.cspec$' contents.txt
+          grep -q '^ghidra-falcon/NOTICE.md$' contents.txt
           for sla in $(grep -ho 'slafile="[^"]*"' data/languages/*.ldefs | sed 's/slafile="\(.*\)"/\1/'); do
             grep -qx "ghidra-falcon/data/languages/$sla" contents.txt \
               || { echo "::error::$sla missing from the extension zip"; exit 1; }

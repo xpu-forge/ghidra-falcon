@@ -17,7 +17,8 @@ the binary, run scripts/DumpUnknown.java in headless mode, and check the
 UNKNOWN count.
 
 Usage:
-    python3 decode_coverage.py [tests/corpus/]
+    python3 decode_coverage.py <firmware-dir>
+    FALCON_FIRMWARE_DIR=<firmware-dir> python3 decode_coverage.py
     python3 decode_coverage.py --csv-output
 """
 
@@ -68,8 +69,8 @@ def analyze_file(filepath, opcode_table):
 def main():
     parser = argparse.ArgumentParser(
         description='Falcon firmware first-byte-frequency decode metric.')
-    parser.add_argument('directory', nargs='?', default='tests/corpus',
-                        help='Directory containing firmware blobs (default: tests/corpus)')
+    parser.add_argument('directory', nargs='?', default=os.environ.get('FALCON_FIRMWARE_DIR'),
+                        help='Directory containing firmware blobs (default: $FALCON_FIRMWARE_DIR)')
     parser.add_argument('--csv-output', action='store_true',
                         help='Output results as CSV')
     parser.add_argument('--opcodes', default=None,
@@ -85,6 +86,10 @@ def main():
         print(f"Warning: No opcodes loaded from {opcodes_path}", file=sys.stderr)
 
     search_dir = args.directory
+    if not search_dir:
+        print("Note: no firmware directory given; pass one or set FALCON_FIRMWARE_DIR "
+              "(no corpus yet)", file=sys.stderr)
+        sys.exit(0)
     if not os.path.isabs(search_dir):
         search_dir = os.path.join(project_dir, search_dir)
 

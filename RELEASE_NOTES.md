@@ -26,13 +26,13 @@ constructors) and `Falcon:LE:32:fuc5` (464). Each ZIP ships the compiled
   `falcon.ldefs` has no `.sla`.
 - A ZIP is built for Ghidra 12.2 (JDK 25) as well as for Ghidra 12.0.4.
 - The ZIPs hold only what an installed extension needs: `data/`, `lib/`,
-  `extension.properties`, `Module.manifest`, `LICENSE`, `README.md` and
-  `PROVENANCE.md`.
+  `extension.properties`, `Module.manifest`, `LICENSE`, `README.md`,
+  `PROVENANCE.md` and `NOTICE.md`.
 - SBOM purl is `pkg:github/xpu-forge/ghidra-falcon@<version>`, licence
   AGPL-3.0-or-later.
 - Tests find Ghidra through `GHIDRA_INSTALL_DIR` and envydis through
   `ENVYDIS` or `PATH`, and skip cleanly when they are absent.
-- `NOTICE.md` reproduces the envytools MIT licence.
+- `NOTICE.md` reproduces the envytools MIT licence and ships in each ZIP.
 - Documentation corrected; see `CHANGELOG.md`.
 
 ### Installation

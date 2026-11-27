@@ -7,13 +7,13 @@
   language in `falcon.ldefs` has no `.sla`.
 - The extension ZIP contains only what an installed extension needs:
   `data/`, `lib/`, `extension.properties`, `Module.manifest`, `LICENSE`,
-  `README.md` and `PROVENANCE.md`.
+  `README.md`, `PROVENANCE.md` and `NOTICE.md`.
 - SBOM purl is `pkg:github/xpu-forge/ghidra-falcon@<version>`.
 - Tests find Ghidra through `GHIDRA_INSTALL_DIR` and envydis through
   `ENVYDIS` or `PATH`, and skip when they are absent.
 - Releases carry an extension ZIP and SBOM for Ghidra 12.2 as well as for
   Ghidra 12.0.4.
-- `NOTICE.md` reproduces the envytools MIT licence.
+- `NOTICE.md` reproduces the envytools MIT licence and ships in the ZIP.
 
 ## 0.1.0 - 2026-11-25
 

@@ -9,7 +9,8 @@ estimate, not a true opcode count. Use Ghidra headless analysis with
 scripts/DumpUnknown.java for ground-truth opcode tally.
 
 Usage:
-    python3 opcode_frequency.py [tests/corpus/]
+    python3 opcode_frequency.py <firmware-dir>
+    FALCON_FIRMWARE_DIR=<firmware-dir> python3 opcode_frequency.py
     python3 opcode_frequency.py --csv
     python3 opcode_frequency.py --top 30
 """
@@ -41,8 +42,8 @@ def load_opcode_names(project_dir):
 def main():
     parser = argparse.ArgumentParser(
         description='Falcon firmware byte-frequency analysis (opcode candidates).')
-    parser.add_argument('directory', nargs='?', default='tests/corpus',
-                        help='Directory containing firmware blobs (default: tests/corpus)')
+    parser.add_argument('directory', nargs='?', default=os.environ.get('FALCON_FIRMWARE_DIR'),
+                        help='Directory containing firmware blobs (default: $FALCON_FIRMWARE_DIR)')
     parser.add_argument('--csv', action='store_true', help='Output as CSV')
     parser.add_argument('--top', type=int, default=20,
                         help='Show top N most common byte values (default: 20)')
@@ -54,6 +55,10 @@ def main():
     opcode_names = load_opcode_names(project_dir)
 
     search_dir = args.directory
+    if not search_dir:
+        print("Note: no firmware directory given; pass one or set FALCON_FIRMWARE_DIR "
+              "(no corpus yet)", file=sys.stderr)
+        sys.exit(0)
     if not os.path.isabs(search_dir):
         search_dir = os.path.join(project_dir, search_dir)
 

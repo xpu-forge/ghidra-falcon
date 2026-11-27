@@ -59,7 +59,8 @@ This is the loop shared with sister repos (`ghidra-intelgpu`, `ghidra-cuda`,
 4. Update docs/opcodes.csv with the new entry (source key from envydis/fuc.c)
 5. Recompile: $GHIDRA_INSTALL_DIR/support/sleigh -a data/languages
 6. Run DumpUnknown.java headless to confirm UNKNOWN count dropped
-7. Add binary to tests/corpus/ for regression
+7. Add a test case for the new encoding (no firmware is committed; the
+   coverage scripts take a firmware directory or `FALCON_FIRMWARE_DIR`)
 ```
 
 ## Recovering / verifying opcodes
