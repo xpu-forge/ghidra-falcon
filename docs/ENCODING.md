@@ -84,8 +84,8 @@ ALU forms.
 ### Predicate / mask registers
 
 Falcon's predicate registers `$p0..$p7` live in byte1 bits 8-10 of the
-predicated branch form (envytools `pred1_r`).  M1 does not model
-the predicated branch family; tracked for M2.
+predicated branch form (envytools `pred1_r`).  The predicated branch
+family is modelled in `falcon_flow.sinc` (`BraCond`).
 
 ## Operand encoding
 

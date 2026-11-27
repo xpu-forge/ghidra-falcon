@@ -35,8 +35,8 @@ Abs24Target: imm24  is imm24 { export *:4 imm24; }
 # ----------------------------------------------------------------------------
 # bra simm8  - 2-byte PC-relative branch.
 # envytools tabm row `{ 0x000020f4, 0x00003ffe, OP2B, N("bra"), T(abt),
-# ENDMARK }`.  M1 models only the unconditional form; the
-# predicate-bearing rows (T(p)) come in M2.
+# ENDMARK }`.  M1 modelled only the unconditional form; the
+# predicate-bearing rows (T(p)) came in M2.
 # Encoding: byte0=0xf4, byte1=0x20 (predicate=0 + outer subop 0x20),
 # byte2 = signed pc-relative offset.
 # ----------------------------------------------------------------------------

@@ -21,8 +21,7 @@ length desynchronises everything after it and a wrong operand role decodes
 identically. Semantics cannot be checked that way: envydis has none. The tests
 here pin them with p-code assertions for the families with no upstream
 documentation at all (the multi-register stack ops). The tests do not execute
-firmware under the emulator. `tests/corpus/` is empty on purpose: firmware is
-not vendored.
+firmware under the emulator, and no firmware is included in this repository.
 
 ## What is Falcon?
 
@@ -256,6 +255,8 @@ If you cannot or do not wish to comply with the AGPL — for example, to use
 this module inside a proprietary product — a separate commercial licence is
 available. Contact the copyright holder at cwright7101@gmail.com or via
 https://github.com/cwright7101.
+
+Third-party notices are in [NOTICE.md](NOTICE.md).
 
 Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Note that
 contributors are asked to grant an additional licensing right so that the

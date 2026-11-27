@@ -95,5 +95,6 @@ Before opening a pull request:
 
 - every `.slaspec` in `data/languages/` still compiles:
   `$GHIDRA_INSTALL_DIR/support/sleigh -e <file>.slaspec`
-- the repository's CI checks pass (formatting, build, and any decode tests);
+- the repository's CI checks pass (build and tests). CI also runs black,
+  flake8 and isort, but their findings do not fail the build;
 - new encodings come with a test case where a corpus exists.

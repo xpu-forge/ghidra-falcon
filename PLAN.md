@@ -9,8 +9,7 @@ Where things actually stand: both variants compile, and an emulator state
 modifier lets Ghidra construct a p-code emulator for either. The ground-truth
 diff M3 was waiting on is in place and went further than a line-by-line listing comparison -- it sweeps
 the whole byte0 x byte1 space, 65536 sequences per variant, comparing mnemonic,
-instruction length and operand selection against envydis. Firmware is not
-vendored: images are fetched from linux-firmware when needed, and no firmware
+instruction length and operand selection against envydis. No firmware, firmware
 corpus or firmware-execution test is part of this repository.
 
 What M3 did not cover, and could not: semantics. envydis decodes and prints, so
@@ -72,9 +71,9 @@ the milestone is marked complete:
   ```
   prereqs: `brew install cmake flex bison`.
 - Cross-check reference for encodings: `envydis/falcon.c` in envytools.
-- Test corpus location: `tests/corpus/` — currently empty; populate from
-  `/lib/firmware/nvidia/<gpu>/{pmu,sec2,gsp}.bin` on a Linux system with
-  the proprietary NVIDIA driver, or from VBIOS extraction via nvbios.
+- Firmware for manual checks: `/lib/firmware/nvidia/<gpu>/{pmu,sec2,gsp}.bin`
+  on a Linux system with the proprietary NVIDIA driver, or from VBIOS
+  extraction via nvbios. None is included in this repository.
 
 ## Milestones
 
