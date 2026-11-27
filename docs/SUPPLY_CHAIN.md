@@ -4,9 +4,9 @@
 
 | Component   | Version | Source                 | Verification     |
 | ----------- | ------- | ---------------------- | ---------------- |
-| Ghidra SDK  | 12.0.4  | NSA GitHub releases    | SHA256 checked in CI and release |
+| Ghidra SDK  | 12.0.4; 12.2 also in the release | NSA GitHub releases | SHA256 checked in CI and release |
 | envytools   | f102b82 | GitHub (tests only)    | Pinned commit    |
-| Java        | 21+     | Eclipse Temurin        | Installed by `actions/setup-java` (pinned by SHA); not separately verified |
+| Java        | 21+ (25 for Ghidra 12.2) | Eclipse Temurin | Installed by `actions/setup-java` (pinned by SHA); not separately verified |
 | Gradle      | 8.5+    | GitHub runner image    | Runner-provided; not separately verified |
 
 ## Build Process
@@ -19,8 +19,9 @@
 3. A `v*` tag runs the full CI suite on the tagged commit; the release job
    runs only if it passes. The release job compiles every `.slaspec` and
    fails if a language named in `falcon.ldefs` has no `.sla`.
-4. Release artifacts: the extension ZIP, a CycloneDX SBOM (`sbom.json`) and
-   `SHA256SUMS` over both. The workflow also creates a GitHub
+4. Release artifacts: two extension ZIPs, one built against Ghidra 12.0.4 and
+   one against Ghidra 12.2, a CycloneDX SBOM for each
+   (`sbom-ghidra-<version>.json`) and `SHA256SUMS` over all of them. The workflow also creates a GitHub
    build-provenance attestation when the repository is public.
 5. No external Maven/Gradle dependencies beyond the Ghidra framework.
 
@@ -36,7 +37,7 @@ sha256sum -c SHA256SUMS
 gh attestation verify ghidra_*_ghidra-falcon.zip --repo xpu-forge/ghidra-falcon
 
 # Inspect the SBOM
-python3 -m json.tool sbom.json
+python3 -m json.tool sbom-ghidra-12.2.json
 ```
 
 ## Reproducibility

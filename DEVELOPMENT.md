@@ -121,8 +121,9 @@ run `$GHIDRA_INSTALL_DIR/support/sleigh -a data/languages` first.
 
 `.github/workflows/release.yml` runs on `v*` tags. It calls `ci.yml` on the
 tagged commit, and only if that passes compiles every `.slaspec` (failing if a
-language in `falcon.ldefs` has no `.sla`), builds the extension ZIP, a
-CycloneDX SBOM and SHA256SUMS, attests their provenance when the repository is
+language in `falcon.ldefs` has no `.sla`), builds an extension ZIP and a
+CycloneDX SBOM for each of Ghidra 12.0.4 and Ghidra 12.2, writes SHA256SUMS
+over them, attests their provenance when the repository is
 public, and creates a GitHub release whose body is `RELEASE_NOTES.md` followed
 by GitHub's generated notes.
 
@@ -130,6 +131,6 @@ by GitHub's generated notes.
 
 1. Update `CHANGELOG.md` and `RELEASE_NOTES.md` on a PR; merge it.
 2. Tag the merge commit: `git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`.
-3. Check the release has the ZIP (with both `.sla` files), `sbom.json` and
-   `SHA256SUMS`, and, if the repository is public, that
-   `gh attestation verify` passes on the ZIP.
+3. Check the release has both ZIPs (each with both `.sla` files), both
+   `sbom-ghidra-<version>.json` files and `SHA256SUMS`, and, if the
+   repository is public, that `gh attestation verify` passes on the ZIPs.

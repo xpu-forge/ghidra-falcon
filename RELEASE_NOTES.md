@@ -1,6 +1,6 @@
-NVIDIA Falcon (fuc4/fuc5) processor module for Ghidra 12.0.4. Two
-languages, `Falcon:LE:32:fuc4` and `Falcon:LE:32:fuc5`, and the ZIP now
-ships the compiled `.sla` for both.
+NVIDIA Falcon (fuc4/fuc5) processor module for Ghidra 12.0.4 and 12.2,
+one extension ZIP for each. Two languages, `Falcon:LE:32:fuc4` and
+`Falcon:LE:32:fuc5`, and each ZIP now ships the compiled `.sla` for both.
 
 - **Decode:** both variants are checked against `envydis` over the whole
   byte0 x byte1 space, comparing mnemonic, length and operand selection.
@@ -20,5 +20,6 @@ an installed extension needs (`data/`, `lib/`, `extension.properties`,
 is `pkg:github/xpu-forge/ghidra-falcon@<version>`; documentation corrected.
 See `CHANGELOG.md`.
 
-Install with **File > Install Extensions**. The ZIP also contains the jar,
-which emulation needs. Verify a download with `sha256sum -c SHA256SUMS`.
+Install the ZIP for your Ghidra version with **File > Install Extensions**;
+Ghidra only loads an extension built for its own version. The ZIP also
+contains the jar, which emulation needs. Verify a download with `sha256sum -c SHA256SUMS`.
