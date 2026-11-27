@@ -18,3 +18,45 @@ jar {
         )
     }
 }
+
+// What ships. Ghidra's buildExtension zips the whole project directory apart
+// from a short exclude list, so without these the extension carried the tests,
+// scripts, docs and CI configuration. An installed extension needs only
+// data/ (languages and their compiled .sla), lib/ (the jar, which emulation
+// needs), extension.properties, Module.manifest, LICENSE, README.md and
+// PROVENANCE.md. The compiled .sla files are deliberately NOT excluded: the
+// release workflow compiles them before this task runs.
+buildExtension {
+    // Development documents and tooling.
+    exclude 'CHANGELOG.md'
+    exclude 'CONTRIBUTING.md'
+    exclude 'DEVELOPMENT.md'
+    exclude 'PLAN.md'
+    exclude 'RELEASE_NOTES.md'
+    exclude 'SECURITY.md'
+    exclude 'conftest.py'
+    exclude 'pyproject.toml'
+    exclude 'settings.gradle'
+    exclude 'docs/**'
+    exclude 'scripts/**'
+    exclude 'tests/**'
+    exclude '.github/**'
+    exclude '.dockerignore'
+    exclude '.gitignore'
+    exclude '.mailmap'
+    exclude '.pre-commit-config.yaml'
+
+    // Caches and local state.
+    exclude '.pytest_cache/**'
+    exclude '.ruff_cache/**'
+    exclude '**/__pycache__/**'
+    exclude '**/*.pyc'
+    exclude 'CLAUDE.md'
+    exclude '.claude/**'
+
+    // A Ghidra install or download archive left in the working directory.
+    exclude 'ghidra_*_PUBLIC/**'
+    // (Not ghidra*.zip: that would also drop lib/ghidra-falcon-src.zip.)
+    exclude 'ghidra_*.zip'
+    exclude 'ghidra.zip'
+}

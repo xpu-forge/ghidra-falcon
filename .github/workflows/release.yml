@@ -43,6 +43,21 @@ jobs:
           unzip -q ghidra.zip
           echo "GHIDRA_INSTALL_DIR=$RUNNER_TEMP/ghidra_12.0.4_PUBLIC" >> $GITHUB_ENV
 
+      # The .sla files are build output and gitignored, so a checkout has
+      # none. Compile them here so the extension ships them, and fail
+      # if any language named in an .ldefs is left without one.
+      - name: Compile Sleigh
+        run: |
+          "$GHIDRA_INSTALL_DIR/support/sleigh" -a data/languages
+          missing=0
+          for sla in $(grep -ho 'slafile="[^"]*"' data/languages/*.ldefs | sed 's/slafile="\(.*\)"/\1/'); do
+            if [ ! -s "data/languages/$sla" ]; then
+              echo "::error::$sla is named in an .ldefs but was not compiled"
+              missing=1
+            fi
+          done
+          test "$missing" -eq 0
+
       - name: Build extension
         run: gradle buildExtension
 
@@ -57,7 +72,18 @@ jobs:
           unzip -Z1 "$z" | tee contents.txt
           grep -q '^ghidra-falcon/lib/ghidra-falcon.jar$' contents.txt
           grep -q '^ghidra-falcon/data/languages/falcon.cspec$' contents.txt
-          ! grep -E '^ghidra-falcon/(ghidra_|ghidra\.zip)' contents.txt
+          for sla in $(grep -ho 'slafile="[^"]*"' data/languages/*.ldefs | sed 's/slafile="\(.*\)"/\1/'); do
+            grep -qx "ghidra-falcon/data/languages/$sla" contents.txt \
+              || { echo "::error::$sla missing from the extension zip"; exit 1; }
+          done
+          # `! grep` does not trip `bash -e` unless it is the last command, so
+          # test explicitly.
+          if grep -E '^ghidra-falcon/(ghidra_|ghidra\.zip)' contents.txt; then
+            echo "::error::Ghidra install or archive inside the extension"; exit 1
+          fi
+          if grep -E '^ghidra-falcon/(tests|scripts|docs|\.github)/' contents.txt; then
+            echo "::error::development files inside the extension"; exit 1
+          fi
 
       - name: Generate SBOM
         run: python3 scripts/generate_sbom.py "${GITHUB_REF_NAME#v}" > dist/sbom.json

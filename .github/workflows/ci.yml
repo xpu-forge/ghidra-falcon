@@ -51,11 +51,12 @@ jobs:
           unzip -q ghidra.zip
           echo "GHIDRA_INSTALL_DIR=$RUNNER_TEMP/ghidra_${{ matrix.ghidra-version }}_PUBLIC" >> $GITHUB_ENV
 
-      - name: Build extension
-        run: gradle buildExtension
-
+      # Compile first so the extension carries the .sla files, as a release does.
       - name: Compile Sleigh
         run: $GHIDRA_INSTALL_DIR/support/sleigh -a data/languages
+
+      - name: Build extension
+        run: gradle buildExtension
 
       - name: Upload artifact
         continue-on-error: true   # a failed upload must not fail a good build
@@ -103,13 +104,14 @@ jobs:
           sudo apt-get install -y -qq cmake flex bison libxml2-dev pkg-config
           # Pinned so the reference the differential compares against cannot
           # move under us between runs.
-          git init -q /tmp/envytools
-          git -C /tmp/envytools fetch -q --depth 1 https://github.com/envytools/envytools.git f102b82381f3f11cee113d16374c87091db039d9
-          git -C /tmp/envytools checkout -q FETCH_HEAD
-          cmake -S /tmp/envytools -B /tmp/envytools/build -DCMAKE_BUILD_TYPE=Release
-          cmake --build /tmp/envytools/build --target envydis envyas -j"$(nproc)"
-          echo "ENVYDIS=/tmp/envytools/build/envydis/envydis" >> $GITHUB_ENV
-          echo "/tmp/envytools/build/envydis" >> $GITHUB_PATH
+          ENVY="$RUNNER_TEMP/envytools"
+          git init -q "$ENVY"
+          git -C "$ENVY" fetch -q --depth 1 https://github.com/envytools/envytools.git f102b82381f3f11cee113d16374c87091db039d9
+          git -C "$ENVY" checkout -q FETCH_HEAD
+          cmake -S "$ENVY" -B "$ENVY/build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$ENVY/build" --target envydis envyas -j"$(nproc)"
+          echo "ENVYDIS=$ENVY/build/envydis/envydis" >> $GITHUB_ENV
+          echo "$ENVY/build/envydis" >> $GITHUB_PATH
 
       - name: Install test dependencies
         run: pip install pytest pypcode

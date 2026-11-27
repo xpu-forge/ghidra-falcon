@@ -11,6 +11,9 @@ The mirror-image diff (Ghidra disasm vs envydis listing for the same
 bytes) requires a headless Ghidra import and is the next step —
 documented in PLAN.md as a deferred enhancement.
 
+envydis is found through the `ENVYDIS` environment variable (path to the
+binary) or, failing that, on `PATH`; the tests skip when neither has it.
+
 Invocation: `envydis -i -m fuc -V fuc5 <binary>` — `-i` selects binary
 input mode (default is hex-text), `-m fuc` selects the Falcon ISA,
 `-V fuc5` selects the fuc5 variant.
@@ -31,20 +34,16 @@ import pytest
 
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-ENVYDIS_PATHS = [
-    Path("/path/to/envytools/build/envydis/envydis"),
-    Path("/usr/local/bin/envydis"),
-    Path("/opt/homebrew/bin/envydis"),
-]
 
 # ANSI escape strip — envydis emits color codes
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
 
 def _find_envydis() -> Optional[Path]:
-    for p in ENVYDIS_PATHS:
-        if p.exists() and os.access(p, os.X_OK):
-            return p
+    env = os.environ.get("ENVYDIS")
+    if env:
+        p = Path(env)
+        return p if p.is_file() and os.access(p, os.X_OK) else None
     found = shutil.which("envydis")
     if found:
         return Path(found)
@@ -58,11 +57,10 @@ ENVYDIS = _find_envydis()
 def envydis_binary():
     if ENVYDIS is None:
         pytest.skip(
-            "envydis not installed. Build via:\n"
-            "  git clone https://github.com/envytools/envytools "
-            "/path/to/envytools\n"
-            "  cd /path/to/envytools "
-            "&& cmake -B build && make -C build envydis"
+            "envydis not installed. Build it from "
+            "https://github.com/envytools/envytools "
+            "(cmake -B build && make -C build envydis), then set "
+            "ENVYDIS=<path to envydis> or put it on PATH"
         )
     return ENVYDIS
 

@@ -5,25 +5,24 @@ A Ghidra processor module for disassembling **NVIDIA Falcon** (FUC)
 firmware - the 32-bit little-endian custom-ISA microcontroller embedded in
 NVIDIA GPUs.
 
-**Status: both variants execute real firmware.** fuc4 and fuc5 compile via
-`sleigh -a data/languages` and both run shipped NVIDIA microcode under an
-emulator, taking interrupts into the firmware's own handlers. The SLEIGH was
-cross-checked against [envytools](https://github.com/envytools/envytools)'
-`envydis`; where documentation is silent, behaviour is derived from shipped
-firmware and the derivation is recorded next to the constructor. See
+**Status: both variants compile and decode in agreement with envydis.** fuc4
+and fuc5 compile via `sleigh -a data/languages`, decode in agreement with
+[envytools](https://github.com/envytools/envytools)' `envydis` across the whole
+byte0 × byte1 space. The extension
+includes an emulator state modifier, so Ghidra can construct a p-code emulator
+for either variant. Where documentation is silent, behaviour is derived from
+shipped firmware and the derivation is recorded next to the constructor. See
 [PROVENANCE.md](PROVENANCE.md).
 
 **How far the validation goes, and where it stops.** Decode is checked against
 envydis over the whole byte0 × byte1 space — 65536 sequences per variant,
 comparing mnemonic, instruction *length* and operand selection, because a wrong
 length desynchronises everything after it and a wrong operand role decodes
-identically. Semantics cannot be checked that way: envydis has none. Those are
-pinned two ways — p-code assertions here for the families with no upstream
-documentation at all (the multi-register stack ops), and a conformance firmware
-downstream in `halucinator` that computes an independently derivable answer and
-checks every word of it. `tests/corpus/` is empty on purpose; firmware is not
-vendored, and the corpus sweep over 28 `gr` images Maxwell→Turing lives with the
-rehost that has somewhere to run them.
+identically. Semantics cannot be checked that way: envydis has none. The tests
+here pin them with p-code assertions for the families with no upstream
+documentation at all (the multi-register stack ops). The tests do not execute
+firmware under the emulator. `tests/corpus/` is empty on purpose: firmware is
+not vendored.
 
 ## What is Falcon?
 
@@ -67,8 +66,8 @@ with - and being able to evolve them together - is worth the duplication.
 ## ISA references
 
 - **[envytools](https://github.com/envytools/envytools)** - open-source
-  disassembler and Falcon documentation. Consulted as a reference and used as
-  the decode oracle in the tests.
+  disassembler and Falcon documentation. `envydis` is the decode oracle in the
+  tests.
 - **NVIDIA Open GPU Kernel Modules** - https://github.com/NVIDIA/open-gpu-kernel-modules
   ships GSP firmware blobs and headers (some with `FUC*` register names).
 - **Nouveau** - https://nouveau.freedesktop.org/ - longest-running open
@@ -221,7 +220,7 @@ Known limitations:
 
 ## How to extend
 
-1. Cross-reference an opcode against `envyas/fuc.c` in envytools.
+1. Cross-reference an opcode against `envydis/falcon.c` in envytools.
 2. Add (or refine) a constructor in `falcon_fuc4.slaspec` /
    `falcon_fuc5.slaspec`. Shared semantics go in `falcon_base.sinc`.
 3. Recompile with `sleigh -a data/languages` and load a known-good firmware

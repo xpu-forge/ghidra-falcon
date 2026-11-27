@@ -20,6 +20,7 @@ against shipped NVIDIA Pascal GP102 microcode:
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -36,14 +37,12 @@ SIZES = {"b8", "b16", "b32"}
 
 
 def _envydis() -> str:
-    for p in (
-        Path("/path/to/envytools/build/envydis/envydis"),
-        Path.home() / ".envytools-cache/envytools/build/envydis/envydis",
-        Path("/usr/local/bin/envydis"),
-        Path("/opt/homebrew/bin/envydis"),
-    ):
-        if p.is_file():
-            return str(p)
+    """envydis from $ENVYDIS, else from PATH; skip if neither has it."""
+    env = os.environ.get("ENVYDIS")
+    if env:
+        if not Path(env).is_file():
+            pytest.skip(f"envydis not available: ENVYDIS={env} does not exist")
+        return env
     found = shutil.which("envydis")
     if not found:
         pytest.skip("envydis not available")

@@ -97,8 +97,16 @@ Useful artifacts and references:
 python3 -m pytest tests/ -v
 ```
 
-`tests/test_sleigh_compile.py` requires `GHIDRA_INSTALL_DIR` to point to a
-Ghidra install with `support/sleigh` (otherwise the test skips).
+Environment variables the tests read:
+
+- `GHIDRA_INSTALL_DIR` - a Ghidra install with `support/sleigh`. Unset, the
+  tests that need it skip.
+- `ENVYDIS` - path to an `envydis` binary built from envytools. Unset, the
+  tests look for `envydis` on `PATH` and skip if it is not there.
+- `FALCON_REQUIRE_TOOLS=1` - turn those skips into failures (CI sets it).
+
+The differential tests load `data/languages/falcon_fuc5.sla` (and fuc4), so
+run `$GHIDRA_INSTALL_DIR/support/sleigh -a data/languages` first.
 
 ## CI
 
@@ -112,14 +120,16 @@ Ghidra install with `support/sleigh` (otherwise the test skips).
 - Trivy filesystem scan.
 
 `.github/workflows/release.yml` runs on `v*` tags. It calls `ci.yml` on the
-tagged commit, and only if that passes builds the extension ZIP, a CycloneDX
-SBOM and SHA256SUMS, attests their provenance (public repository only;
-GitHub refuses attestations for private repositories), and creates a GitHub release
-whose body is `RELEASE_NOTES.md` followed by GitHub's generated notes.
+tagged commit, and only if that passes compiles every `.slaspec` (failing if a
+language in `falcon.ldefs` has no `.sla`), builds the extension ZIP, a
+CycloneDX SBOM and SHA256SUMS, attests their provenance when the repository is
+public, and creates a GitHub release whose body is `RELEASE_NOTES.md` followed
+by GitHub's generated notes.
 
 ### Cutting a release
 
 1. Update `CHANGELOG.md` and `RELEASE_NOTES.md` on a PR; merge it.
 2. Tag the merge commit: `git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`.
-3. Check the release has the ZIP, `sbom.json`, `SHA256SUMS`, and that
-   once the repository is public, `gh attestation verify` passes on the ZIP.
+3. Check the release has the ZIP (with both `.sla` files), `sbom.json` and
+   `SHA256SUMS`, and, if the repository is public, that
+   `gh attestation verify` passes on the ZIP.

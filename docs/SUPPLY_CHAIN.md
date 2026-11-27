@@ -6,21 +6,22 @@
 | ----------- | ------- | ---------------------- | ---------------- |
 | Ghidra SDK  | 12.0.4  | NSA GitHub releases    | SHA256 checked in CI and release |
 | envytools   | f102b82 | GitHub (tests only)    | Pinned commit    |
-| Java        | 21+     | Eclipse Temurin        | GPG signed       |
-| Gradle      | 8.5+    | gradle.org             | SHA256 checksum  |
+| Java        | 21+     | Eclipse Temurin        | Installed by `actions/setup-java` (pinned by SHA); not separately verified |
+| Gradle      | 8.5+    | GitHub runner image    | Runner-provided; not separately verified |
 
 ## Build Process
 
-1. Source code is hosted on GitHub; changes land on `main` through pull
-   requests with DCO sign-off.
+1. Source code is hosted on GitHub. Contributions require DCO sign-off
+   (see CONTRIBUTING.md); branch protection is not enabled, so this is a
+   policy rather than an enforced gate.
 2. GitHub Actions are pinned to full commit SHAs (the tag is noted beside
    each).
 3. A `v*` tag runs the full CI suite on the tagged commit; the release job
-   runs only if it passes.
-4. Release artifacts: the extension ZIP, a CycloneDX SBOM (`sbom.json`),
-   `SHA256SUMS` over both, and, once the repository is public, a GitHub
-   build-provenance attestation (GitHub refuses them for private
-   repositories).
+   runs only if it passes. The release job compiles every `.slaspec` and
+   fails if a language named in `falcon.ldefs` has no `.sla`.
+4. Release artifacts: the extension ZIP, a CycloneDX SBOM (`sbom.json`) and
+   `SHA256SUMS` over both. The workflow also creates a GitHub
+   build-provenance attestation when the repository is public.
 5. No external Maven/Gradle dependencies beyond the Ghidra framework.
 
 ## Verification
@@ -31,7 +32,7 @@ To verify a release:
 # Download release ZIP and SHA256SUMS
 sha256sum -c SHA256SUMS
 
-# Verify the build provenance (GitHub CLI; public releases only)
+# Verify the build provenance (GitHub CLI; only releases that have one)
 gh attestation verify ghidra_*_ghidra-falcon.zip --repo xpu-forge/ghidra-falcon
 
 # Inspect the SBOM
@@ -53,6 +54,6 @@ sha256sum dist/*.zip
 ## Prior-art acknowledgement
 
 [envytools](https://github.com/envytools/envytools) and
-[marysaka/ghidra_falcon](https://github.com/marysaka/ghidra_falcon) were
-consulted as references, and `envydis` is the decode oracle in the
-tests.  See `PROVENANCE.md`.
+[marysaka/ghidra_falcon](https://github.com/marysaka/ghidra_falcon) are
+listed as references in `PROVENANCE.md`; `envydis` is the decode oracle in
+the tests.

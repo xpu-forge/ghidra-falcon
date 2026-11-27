@@ -1,6 +1,17 @@
 <!-- Copyright 2026 Christopher Wright; SPDX-License-Identifier: AGPL-3.0-or-later -->
 # Changelog
 
+## 0.1.1
+
+- Release builds compile every `.slaspec` before packaging and fail if a
+  language in `falcon.ldefs` has no `.sla`.
+- The extension ZIP contains only what an installed extension needs:
+  `data/`, `lib/`, `extension.properties`, `Module.manifest`, `LICENSE`,
+  `README.md` and `PROVENANCE.md`.
+- SBOM purl is `pkg:github/xpu-forge/ghidra-falcon@<version>`.
+- Tests find Ghidra through `GHIDRA_INSTALL_DIR` and envydis through
+  `ENVYDIS` or `PATH`, and skip when they are absent.
+
 ## 0.1.0 - 2026-11-25
 
 First tagged release. Built against Ghidra 12.0.4.
@@ -27,7 +38,8 @@ First tagged release. Built against Ghidra 12.0.4.
 
 ### Emulation
 - `FalconEmulateInstructionStateModifier` gives every pcodeop a home, so
-  shipped fuc4 and fuc5 microcode runs and takes interrupts.
+  Ghidra can construct a p-code emulator for fuc4 and fuc5. The tests in
+  this repository do not execute firmware.
 
 ### Decode
 - Differential against `envydis` over the full byte0 x byte1 space for both
@@ -39,7 +51,9 @@ First tagged release. Built against Ghidra 12.0.4.
   skipping to green.
 - Ghidra download checked against its published SHA-256. Actions pinned to
   commit SHAs. envytools reference pinned to a commit.
-- Releases run the full CI suite first, then publish the ZIP, a CycloneDX SBOM,
-  SHA256SUMS, plus a build-provenance attestation once the repository is public.
+- Releases run the full CI suite first, then publish the ZIP, a CycloneDX SBOM
+  and SHA256SUMS. The workflow attests build provenance only when the
+  repository is public. A ZIP built from the v0.1.0 tag has no compiled
+  `.sla` files (Ghidra compiles them on first use).
 - Licence: AGPL-3.0-or-later, with a commercial option. Contributions need DCO
   sign-off.

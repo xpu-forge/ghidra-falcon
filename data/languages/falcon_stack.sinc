@@ -39,7 +39,7 @@
 # How to falsify: every return must land immediately after a call instruction.
 # A wrong count still balances sp -- both halves move by the same amount -- so
 # it will not crash; it returns to the wrong place or silently fails to restore
-# a register. The check is in halucinator's Falcon conformance tooling.
+# a register.
 # ============================================================================
 
 

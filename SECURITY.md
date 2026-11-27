@@ -33,7 +33,8 @@ tool.
 ### Supply Chain
 - Build depends only on Ghidra SDK (official Ghidra build infrastructure)
 - No external Maven/Gradle dependencies beyond the Ghidra framework
-- CI builds are reproducible from source
+- Builds can be rerun from source (see docs/SUPPLY_CHAIN.md); they are not
+  checked to be bit-for-bit reproducible
 
 ### SBOM
 Release artifacts include a CycloneDX SBOM and SHA256SUMS for verification.

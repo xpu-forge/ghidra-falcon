@@ -5,28 +5,26 @@
 **M1-M3 are done, and the milestone detail below is kept as a record of how
 the encodings were enumerated rather than as a plan.**
 
-Where things actually stand: both variants compile and both *execute* shipped
-NVIDIA microcode under an emulator. The ground-truth diff M3 was waiting on is
-in place and went further than a line-by-line listing comparison -- it sweeps
+Where things actually stand: both variants compile, and an emulator state
+modifier lets Ghidra construct a p-code emulator for either. The ground-truth
+diff M3 was waiting on is in place and went further than a line-by-line listing comparison -- it sweeps
 the whole byte0 x byte1 space, 65536 sequences per variant, comparing mnemonic,
-instruction length and operand selection against envydis. The firmware-blob
-blocker is gone: images are fetched from linux-firmware rather than vendored,
-and the corpus sweep over 28 `gr` images Maxwell-Turing runs in the downstream
-rehost, which has somewhere to execute them.
+instruction length and operand selection against envydis. Firmware is not
+vendored: images are fetched from linux-firmware when needed, and no firmware
+corpus or firmware-execution test is part of this repository.
 
 What M3 did not cover, and could not: semantics. envydis decodes and prints, so
 it cannot arbitrate what an instruction *does*, and two readings of an effect
 give the same listing. That gap is filled by p-code assertions in
 `tests/test_pypcode_vs_envydis.py` for the families with no upstream
-documentation, and by a conformance firmware downstream that computes an
-independently derivable answer. It is also where the real defects have been --
+documentation. It is also where the real defects have been --
 see the header of `data/languages/falcon_stack.sinc`.
 
 ## Production target
 
 Full fuc4 + fuc5 instruction coverage, measured against the opcode rows of
 envytools `envydis/falcon.c` (the reference disassembler, cited inline below
-by `falcon.c:tab<name>:<line>` as a cross-reference). "Production" means every
+by `falcon.c:tab<name>:<line>`). "Production" means every
 constructor row in `tabsi` / `tabm` / `tabcocmd` that carries
 `F_FUC4P`, `F_FUC5P`, `F_FUC3P`, `F_FUCOLD`, or no fmask, mapped to
 a SLEIGH constructor with semantics — excluding only `F_FUC0`-only
@@ -190,9 +188,7 @@ the milestone is marked complete:
 ## Notes
 
 - Prior art: `marysaka/ghidra_falcon` is the production-quality
-  reference. The structure is parallel by
-  convention but the SLEIGH content here is
-  cross-checked against envytools `envydis`.
+  reference.
 - Hopper+ GSP firmware is RISC-V (NV-RISCV), not Falcon — out of scope
   for this repo. Use Ghidra's mainline RISC-V module for those images.
 - The opcode-table file in envytools is named `falcon.c`, not `fuc.c`.
