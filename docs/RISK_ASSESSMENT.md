@@ -33,7 +33,7 @@ Ghidra's sandboxed JVM environment.
 - **Release artefacts**: every release carries a CycloneDX SBOM and
   SHA256SUMS, and is only published after the full CI suite passes on the
   tagged commit. The workflow adds a GitHub build-provenance attestation
-  only when the repository is public.
+  when the repository is public, on a best-effort basis.
 
 ### Information Disclosure (Low Risk)
 - **No telemetry**: The module does not phone home.

@@ -21,8 +21,9 @@
    fails if a language named in `falcon.ldefs` has no `.sla`.
 4. Release artifacts: two extension ZIPs, one built against Ghidra 12.0.4 and
    one against Ghidra 12.2, a CycloneDX SBOM for each
-   (`sbom-ghidra-<version>.json`) and `SHA256SUMS` over all of them. The workflow also creates a GitHub
-   build-provenance attestation when the repository is public.
+   (`sbom-ghidra-<version>.json`) and `SHA256SUMS` over all of them. When the repository is public the
+   workflow also tries to create a GitHub build-provenance attestation; the
+   step is best-effort, so a release can be published without one.
 5. No external Maven/Gradle dependencies beyond the Ghidra framework.
 
 ## Verification

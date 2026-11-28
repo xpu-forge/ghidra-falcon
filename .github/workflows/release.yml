@@ -144,10 +144,12 @@ jobs:
           sha256sum *.zip sbom-ghidra-*.json > SHA256SUMS
           cat SHA256SUMS
 
-      # GitHub refuses attestations for private repositories, which would
-      # fail the release, so the step runs only when the repository is public. The SBOM and SHA256SUMS are published either way.
+      # Runs only when the repository is public, and is best-effort: a failed
+      # attestation does not stop the release. The SBOM and SHA256SUMS are
+      # published either way.
       - name: Attest build provenance
         if: ${{ !github.event.repository.private }}
+        continue-on-error: true
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
           subject-path: |

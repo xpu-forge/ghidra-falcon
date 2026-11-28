@@ -125,7 +125,7 @@ tagged commit, and only if that passes compiles every `.slaspec` (failing if a
 language in `falcon.ldefs` has no `.sla`), builds an extension ZIP and a
 CycloneDX SBOM for each of Ghidra 12.0.4 and Ghidra 12.2, writes SHA256SUMS
 over them, attests their provenance when the repository is
-public, and creates a GitHub release whose body is `RELEASE_NOTES.md` followed
+public (best-effort: a failed attestation does not stop the release), and creates a GitHub release whose body is `RELEASE_NOTES.md` followed
 by GitHub's generated notes.
 
 ### Cutting a release
