@@ -58,4 +58,5 @@ sha256sum dist/*.zip
 [envytools](https://github.com/envytools/envytools) and
 [marysaka/ghidra_falcon](https://github.com/marysaka/ghidra_falcon) are
 listed as references in `PROVENANCE.md`; `envydis` is the decode oracle in
-the tests.
+the tests. The module itself was written from scratch: no code or tables
+were taken from either project.

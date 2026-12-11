@@ -1,6 +1,17 @@
 <!-- Copyright 2026 Christopher Wright; SPDX-License-Identifier: AGPL-3.0-or-later -->
 # Changelog
 
+## Unreleased
+
+- `PROVENANCE.md`, the README, `NOTICE.md`, `docs/REFERENCES.md` and
+  `docs/SUPPLY_CHAIN.md` state that the module was written from scratch, with
+  envytools and marysaka/ghidra_falcon consulted as references only.
+- The release workflow builds both extensions in one job, so it no longer
+  depends on Actions artifact storage; v0.1.1's workflow run could not publish
+  when the org's artifact quota was full. It also runs as a dry run, building
+  and checking without publishing, on demand and on pull requests that change
+  it.
+
 ## 0.1.1
 
 - Release builds compile every `.slaspec` before packaging and fail if a

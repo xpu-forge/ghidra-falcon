@@ -5,6 +5,21 @@ This file lists the references used while working on this module and records
 how far its validation goes, so that anyone correcting an encoding knows what
 the current claim rests on.
 
+## How this module was written
+
+The SLEIGH, the compiler spec, the analyzer and the emulator support were
+written from scratch, from published Falcon documentation and from the
+behaviour of shipped firmware. No code, instruction tables, SLEIGH, decoder
+logic or other material was copied, transcribed or machine-translated from
+envytools, `marysaka/ghidra_falcon` or any other project. Where this module
+agrees with an existing tool, that is the same hardware being described, not
+shared lineage.
+
+The projects below were consulted as references -- to cross-check a decode or
+to resolve an ambiguity -- and `envydis` is the oracle the tests compare
+against. They are listed to acknowledge that work and so a reader can see
+what each decode was checked against.
+
 ## References
 
 - [envytools](https://github.com/envytools/envytools) — MIT. `envydis` is the
