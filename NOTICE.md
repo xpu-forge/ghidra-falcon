@@ -1,8 +1,10 @@
 # Third-party notices
 
-This repository references material from
-[envytools](https://github.com/envytools/envytools). envytools is distributed
-under the MIT licence, reproduced below from its `COPYING` file (commit
+This module was written from scratch (see `PROVENANCE.md`). It cites
+[envytools](https://github.com/envytools/envytools) throughout as the
+reference its decode is checked against, and its tests build and run
+envytools' `envydis`. envytools is distributed under the MIT licence,
+reproduced below from its `COPYING` file (commit
 `f102b82381f3f11cee113d16374c87091db039d9`).
 
 ```

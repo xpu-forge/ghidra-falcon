@@ -10,9 +10,10 @@ and fuc5 compile via `sleigh -a data/languages`, decode in agreement with
 [envytools](https://github.com/envytools/envytools)' `envydis` across the whole
 byte0 × byte1 space. The extension
 includes an emulator state modifier, so Ghidra can construct a p-code emulator
-for either variant. Where documentation is silent, behaviour is derived from
-shipped firmware and the derivation is recorded next to the constructor. See
-[PROVENANCE.md](PROVENANCE.md).
+for either variant. The module was written from scratch from Falcon
+documentation and observed firmware; where documentation is silent, behaviour
+is derived from shipped firmware and the derivation is recorded next to the
+constructor. See [PROVENANCE.md](PROVENANCE.md).
 
 **How far the validation goes, and where it stops.** Decode is checked against
 envydis over the whole byte0 × byte1 space — 65536 sequences per variant,
@@ -65,8 +66,8 @@ with - and being able to evolve them together - is worth the duplication.
 ## ISA references
 
 - **[envytools](https://github.com/envytools/envytools)** - open-source
-  disassembler and Falcon documentation. `envydis` is the decode oracle in the
-  tests.
+  disassembler and Falcon documentation. Consulted as a reference, and
+  `envydis` is the decode oracle in the tests; nothing is copied from it.
 - **NVIDIA Open GPU Kernel Modules** - https://github.com/NVIDIA/open-gpu-kernel-modules
   ships GSP firmware blobs and headers (some with `FUC*` register names).
 - **Nouveau** - https://nouveau.freedesktop.org/ - longest-running open
@@ -94,7 +95,7 @@ ghidra-falcon/
 │   ├── falcon_fuc4.slaspec     # @include topic .sinc files
 │   └── falcon_fuc5.slaspec     # @include topic .sinc files + crypt
 ├── docs/
-│   ├── ENCODING.md             # instruction encoding reference (envytools-derived)
+│   ├── ENCODING.md             # instruction encoding reference
 │   ├── opcodes.csv             # machine-readable opcode table
 │   ├── REFERENCES.md           # cited sources
 │   ├── RISK_ASSESSMENT.md

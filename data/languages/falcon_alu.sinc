@@ -1484,7 +1484,8 @@ szSuf: "b32" is sz=2  { }
 
 # ----------------------------------------------------------------------------
 # 2-byte register-register forms (sized class 0x2x / 0x3x).
-# Derived from envydis -V fuc5 and confirmed by the 256-opcode sweep test:
+# Operand roles established by comparing envydis -V fuc5 output on these bytes
+# (black-box, as an oracle) and confirmed by the 256-opcode sweep test:
 #   b2 12  ->  mov b32 $r2 $r1      (dest = reg_a low nibble, src = reg_b high)
 #   a6 12  ->  cmp b32 $r1 $r2      (compares reg_b with reg_a)
 # These are the two highest-frequency missing opcodes in shipped GP102 FECS

@@ -5,7 +5,8 @@
 * **envytools** -
   <https://github.com/envytools/envytools>.  Open-source disassembler
   and opcode tables for fuc0/fuc3/fuc4/fuc5/fuc6.  `envydis` is
-  the decode oracle in the tests (see `PROVENANCE.md`).
+  the decode oracle in the tests.  Consulted as a reference only;
+  nothing in this module is copied from it (see `PROVENANCE.md`).
 * **envytools docs** -
   <https://envytools.readthedocs.io/en/latest/hw/falcon/index.html>.
   Higher-level narrative description of the Falcon core, security

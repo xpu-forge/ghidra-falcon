@@ -4,6 +4,14 @@ on:
   push:
     tags:
       - 'v*'
+  # Dry runs: build and check both extensions without attesting or
+  # publishing anything -- on demand, and on any pull request that changes
+  # this workflow, so a broken release is found before a tag is pushed.
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/release.yml'
 
 jobs:
   # The full CI suite -- build, the envydis differential with
@@ -13,127 +21,106 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   # One extension zip per Ghidra version: Ghidra only loads an extension
-  # built for its own version. buildExtension names each zip after the
-  # Ghidra it was built against (ghidra_<ver>_PUBLIC_<date>_ghidra-falcon.zip),
-  # and each build writes its own sbom-ghidra-<ver>.json, so nothing collides.
-  # The release job below gathers both and is the only job that writes
-  # SHA256SUMS and the release.
-  build:
-    needs: ci
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    strategy:
-      matrix:
-        include:
-          # SHA-256 values as published on each Ghidra release page.
-          - ghidra: '12.0.4'
-            ghidra-build: '20260303'
-            java: '21'
-            sha256: c3b458661d69e26e203d739c0c82d143cc8a4a29d9e571f099c2cf4bda62a120
-          # Ghidra 12.2 needs JDK 25.
-          - ghidra: '12.2'
-            ghidra-build: '20261016'
-            java: '25'
-            sha256: 2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67
-    env:
-      GHIDRA_VER: ${{ matrix.ghidra }}
-      GHIDRA_BUILD: ${{ matrix.ghidra-build }}
-      GHIDRA_SHA256: ${{ matrix.sha256 }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
-        with:
-          distribution: temurin
-          java-version: ${{ matrix.java }}
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
-        with:
-          python-version: '3.12'
-
-      - name: Download Ghidra ${{ matrix.ghidra }}
-        run: |
-          # Outside the checkout: buildExtension zips the whole project directory,
-          # so a Ghidra unpacked here ends up inside the extension.
-          cd "$RUNNER_TEMP"
-          wget -q "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${GHIDRA_VER}_build/ghidra_${GHIDRA_VER}_PUBLIC_${GHIDRA_BUILD}.zip" -O ghidra.zip
-          echo "$GHIDRA_SHA256  ghidra.zip" | sha256sum -c -
-          unzip -q ghidra.zip
-          echo "GHIDRA_INSTALL_DIR=$RUNNER_TEMP/ghidra_${GHIDRA_VER}_PUBLIC" >> $GITHUB_ENV
-
-      # The .sla files are build output and gitignored, so a checkout has
-      # none. Compile them here so the extension ships them, and fail
-      # if any language named in an .ldefs is left without one.
-      - name: Compile Sleigh
-        run: |
-          "$GHIDRA_INSTALL_DIR/support/sleigh" -a data/languages
-          missing=0
-          for sla in $(grep -ho 'slafile="[^"]*"' data/languages/*.ldefs | sed 's/slafile="\(.*\)"/\1/'); do
-            if [ ! -s "data/languages/$sla" ]; then
-              echo "::error::$sla is named in an .ldefs but was not compiled"
-              missing=1
-            fi
-          done
-          test "$missing" -eq 0
-
-      - name: Build extension
-        run: gradle buildExtension
-
-      # The extension is a few hundred KB. Fail rather than publish anything
-      # that picked up a toolchain or a stray archive.
-      - name: Check extension contents
-        run: |
-          z=$(ls dist/*.zip)
-          size=$(stat -c %s "$z")
-          echo "$z: $size bytes"
-          test "$size" -lt 5000000
-          unzip -Z1 "$z" | tee contents.txt
-          grep -q '^ghidra-falcon/lib/ghidra-falcon.jar$' contents.txt
-          grep -q '^ghidra-falcon/data/languages/falcon.cspec$' contents.txt
-          grep -q '^ghidra-falcon/NOTICE.md$' contents.txt
-          for sla in $(grep -ho 'slafile="[^"]*"' data/languages/*.ldefs | sed 's/slafile="\(.*\)"/\1/'); do
-            grep -qx "ghidra-falcon/data/languages/$sla" contents.txt \
-              || { echo "::error::$sla missing from the extension zip"; exit 1; }
-          done
-          # `! grep` does not trip `bash -e` unless it is the last command, so
-          # test explicitly.
-          if grep -E '^ghidra-falcon/(ghidra_|ghidra\.zip)' contents.txt; then
-            echo "::error::Ghidra install or archive inside the extension"; exit 1
-          fi
-          if grep -E '^ghidra-falcon/(tests|scripts|docs|\.github)/' contents.txt; then
-            echo "::error::development files inside the extension"; exit 1
-          fi
-
-      # Here rather than in the release job: the SBOM names the Ghidra
-      # version read from $GHIDRA_INSTALL_DIR, so there is one per zip.
-      - name: Generate SBOM
-        run: python3 scripts/generate_sbom.py "${GITHUB_REF_NAME#v}" > "dist/sbom-ghidra-${GHIDRA_VER}.json"
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: extension-ghidra-${{ matrix.ghidra }}
-          path: |
-            dist/*.zip
-            dist/sbom-ghidra-*.json
-          if-no-files-found: error
-
+  # built for its own version. Both are built in this one job, one after the
+  # other, so nothing passes between jobs as an Actions artifact: when the
+  # org's artifact storage quota is full, upload-artifact fails and a
+  # multi-job release cannot publish at all (v0.1.1 hit exactly that).
   release:
-    needs: build
+    needs: ci
     runs-on: ubuntu-latest
     permissions:
       contents: write
       id-token: write
       attestations: write
     steps:
-      # For RELEASE_NOTES.md.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      # Both JDKs: Ghidra 12.0.4 builds with 21, Ghidra 12.2 needs 25. Each is
+      # exposed as JAVA_HOME_<ver>_X64 and selected per build below.
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
-          pattern: extension-ghidra-*
-          path: dist
-          merge-multiple: true
+          distribution: temurin
+          java-version: |
+            21
+            25
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
 
-      - name: Expect one zip and one SBOM per Ghidra version
+      - name: Build and check one extension per Ghidra version
         run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/out"
+          case "$GITHUB_REF" in
+            refs/tags/v*) sbom_ver="${GITHUB_REF_NAME#v}" ;;
+            *)            sbom_ver="0.0.0-dryrun+${GITHUB_SHA::7}" ;;
+          esac
+          mkdir -p "$out"
+          slas=$(grep -ho 'slafile="[^"]*"' data/languages/*.ldefs | sed 's/slafile="\(.*\)"/\1/')
+
+          # version  build-date  jdk  SHA-256 as published on the Ghidra release page
+          while read -r ver date jdk sha; do
+            echo "::group::Ghidra $ver"
+            jh_var="JAVA_HOME_${jdk}_X64"
+            export JAVA_HOME="${!jh_var}"
+            export PATH="$JAVA_HOME/bin:$PATH"
+
+            # Outside the checkout: buildExtension zips the whole project
+            # directory, so a Ghidra unpacked here ends up inside the extension.
+            g="$RUNNER_TEMP/g$ver"
+            mkdir -p "$g"
+            wget -q "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${ver}_build/ghidra_${ver}_PUBLIC_${date}.zip" -O "$g/ghidra.zip"
+            echo "$sha  $g/ghidra.zip" | sha256sum -c -
+            unzip -q "$g/ghidra.zip" -d "$g"
+            export GHIDRA_INSTALL_DIR="$g/ghidra_${ver}_PUBLIC"
+
+            # Start each build clean: the jar and the .sla files are built
+            # against this Ghidra, not the previous one.
+            rm -rf build dist data/languages/*.sla
+            "$GHIDRA_INSTALL_DIR/support/sleigh" -a data/languages
+            for sla in $slas; do
+              test -s "data/languages/$sla" \
+                || { echo "::error::$sla is named in an .ldefs but was not compiled"; exit 1; }
+            done
+
+            gradle buildExtension
+
+            # The extension is a few hundred KB. Fail rather than publish
+            # anything that picked up a toolchain or a stray archive.
+            z=$(ls dist/*.zip)
+            test "$(ls dist/*.zip | wc -l)" -eq 1
+            size=$(stat -c %s "$z")
+            echo "$z: $size bytes"
+            test "$size" -lt 5000000
+            unzip -Z1 "$z" > "$RUNNER_TEMP/contents.txt"
+            cat "$RUNNER_TEMP/contents.txt"
+            for want in lib/ghidra-falcon.jar data/languages/falcon.cspec NOTICE.md; do
+              grep -qx "ghidra-falcon/$want" "$RUNNER_TEMP/contents.txt" \
+                || { echo "::error::$want missing from the $ver extension"; exit 1; }
+            done
+            for sla in $slas; do
+              grep -qx "ghidra-falcon/data/languages/$sla" "$RUNNER_TEMP/contents.txt" \
+                || { echo "::error::$sla missing from the $ver extension"; exit 1; }
+            done
+            if grep -E '^ghidra-falcon/(ghidra_|ghidra\.zip)' "$RUNNER_TEMP/contents.txt"; then
+              echo "::error::Ghidra install or archive inside the $ver extension"; exit 1
+            fi
+            if grep -E '^ghidra-falcon/(tests|scripts|docs|\.github)/' "$RUNNER_TEMP/contents.txt"; then
+              echo "::error::development files inside the $ver extension"; exit 1
+            fi
+
+            # The SBOM names the Ghidra version read from $GHIDRA_INSTALL_DIR,
+            # so there is one per zip.
+            python3 scripts/generate_sbom.py "$sbom_ver" > "$out/sbom-ghidra-${ver}.json"
+            mv "$z" "$out/"
+            rm -rf "$g"
+            echo "::endgroup::"
+          done <<'VERSIONS'
+          12.0.4 20260303 21 c3b458661d69e26e203d739c0c82d143cc8a4a29d9e571f099c2cf4bda62a120
+          12.2   20261016 25 2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67
+          VERSIONS
+
+          rm -rf dist
+          mv "$out" dist
           ls -l dist
           test "$(ls dist/*.zip | wc -l)" -eq 2
           test "$(ls dist/sbom-ghidra-*.json | wc -l)" -eq 2
@@ -148,7 +135,7 @@ jobs:
       # attestation does not stop the release. The SBOM and SHA256SUMS are
       # published either way.
       - name: Attest build provenance
-        if: ${{ !github.event.repository.private }}
+        if: ${{ startsWith(github.ref, 'refs/tags/v') && !github.event.repository.private }}
         continue-on-error: true
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
@@ -157,6 +144,7 @@ jobs:
             dist/sbom-ghidra-*.json
 
       - name: Create release
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           files: |
